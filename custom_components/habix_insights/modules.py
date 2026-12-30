@@ -1,15 +1,18 @@
 """Registry moduli Habix Insights.
 
-La piattaforma è generica: ogni modulo dichiara sorgenti configurabili
-e riusa core aggregati/proposte/card. Oggi è attivo solo Clima; un
-futuro modulo Energia/Prezzi potrà assorbire le funzioni di Indici
-Energia senza dipendenze da quella integrazione e senza cambiare il
-core. Non registrare moduli non implementati.
+La piattaforma è generica: ogni modulo dichiara le proprie chiavi di
+configurazione esplicite e riusa core aggregati/proposte/card.
+Moduli attivi: Clima ed Energia/Prezzi (quest'ultimo migrato da
+Indici Energia 0.6.6 nella 0.2.0, con chiavi opzioni verbatim per
+compatibilità con configurazioni esistenti e pagina Suite).
+Non registrare moduli non implementati.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+from .const import ENERGY_CONFIG_KEYS
 
 
 @dataclass(frozen=True)
@@ -35,9 +38,21 @@ MODULES: tuple[ModuleDefinition, ...] = (
         ),
         card_type="custom:habix-insights-climate-card",
     ),
-    # Futuri moduli (Energia/Prezzi, Elettrodomestici, Acqua) si
-    # registrano qui quando implementati, con le proprie sorgenti
-    # esplicite e lo stesso core aggregati/proposte.
+    ModuleDefinition(
+        id="energy",
+        name="Energia/Prezzi",
+        description=(
+            "PUN/PSV, confronto fisso/indicizzato luce e gas, proposte "
+            "ARERA a costo totale annuo, scadenze e costo avvio "
+            "elettrodomestico (migrato da Indici Energia)"
+        ),
+        # Chiavi verbatim Indici Energia: contratto di compatibilità
+        # con configurazioni esistenti e pagina Suite.
+        config_keys=ENERGY_CONFIG_KEYS,
+        card_type="custom:habix-insights-energy-card",
+    ),
+    # Futuri moduli (Elettrodomestici, Acqua) si registrano qui quando
+    # implementati, con le proprie sorgenti esplicite.
 )
 
 

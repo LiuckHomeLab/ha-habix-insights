@@ -2,8 +2,8 @@
   "config": {
     "step": {
       "user": {
-        "title": "Habix Insights - Analisi Clima",
-        "description": "Scegli esplicitamente le entità da analizzare. Nessuna sorgente viene assunta in automatico; puoi modificarle in qualsiasi momento dalle opzioni.",
+        "title": "Habix Insights - Climate and Energy/Prices",
+        "description": "Explicitly choose Climate sources and Energy/Prices parameters (PUN/PSV, fixed vs indexed comparison, ARERA proposals). Energy keys reuse the Indici Energia names: an imported configuration is prefilled as-is. You can change everything anytime from options or the Habix Suite page.",
         "data": {
           "climate_zones": "Zone riscaldamento (climate)",
           "boiler_sensor": "Sensore richiesta caldaia (opzionale)",
@@ -16,12 +16,45 @@
           "gas_price_eur_smc": "Prezzo gas (opzionale, 0 = non usato)",
           "sample_interval_min": "Intervallo campionamento",
           "electricity_price_entity": "Sensore prezzo luce (opzionale)",
-          "gas_price_entity": "Sensore prezzo gas (opzionale)"
+          "gas_price_entity": "Sensore prezzo gas (opzionale)",
+          "months": "History months",
+          "prezzo_luce": "Current fixed electricity price (€/kWh, empty = comparison unavailable)",
+          "quota_luce": "Electricity fixed fee (€/month)",
+          "quota_indicizzata_luce": "Indexed offer electricity fee (€/month, empty = same)",
+          "scadenza_tariffa_luce": "Fixed electricity tariff expiry (empty = no reminder)",
+          "consumo_luce_entity": "Real monthly electricity use sensor (kWh/month, optional)",
+          "consumo_luce_kwh": "Manual monthly electricity use (kWh/month, empty = none)",
+          "spread_luce": "Indexed electricity spread (€/kWh, empty = comparison unavailable)",
+          "tipo_tariffa_luce": "Current electricity tariff type for appliance start cost (empty = deduce only if unambiguous)",
+          "potenza_avvio_w": "Appliance average power (W, empty = start cost unavailable)",
+          "durata_avvio_minuti": "Appliance cycle duration (minutes, empty = start cost unavailable)",
+          "prezzo_gas": "Current fixed gas price (€/Smc, empty = comparison unavailable)",
+          "quota_gas": "Gas fixed fee (€/month)",
+          "quota_indicizzata_gas": "Indexed offer gas fee (€/month, empty = same)",
+          "scadenza_tariffa_gas": "Fixed gas tariff expiry (empty = no reminder)",
+          "consumo_gas_entity": "Real monthly gas use sensor (Smc/month, optional)",
+          "consumo_gas_smc": "Manual monthly gas use (Smc/month, empty = none)",
+          "spread_gas": "Indexed gas spread (€/Smc, empty = comparison unavailable)",
+          "notify_service": "Alert/expiry notify service (e.g. notify.family, empty = none)",
+          "ore_confronto_avvio": "Appliance start comparison horizon (hours)",
+          "anticipo_scadenza_giorni": "Expiry reminder advance (days)",
+          "tipo_tariffa_gas": "Current gas tariff type (empty = deduce only if unambiguous)",
+          "scadenza_alternativa_luce": "Alternative electricity tariff expiry (empty = none)",
+          "scadenza_alternativa_gas": "Alternative gas tariff expiry (empty = none)",
+          "penale_recesso_luce_eur": "Current electricity withdrawal penalty (€, empty = not included)",
+          "consumo_annuo_luce_kwh": "Annual electricity use for offers (kWh/year, empty = monthly × 12)",
+          "consumo_annuo_gas_smc": "Annual gas use for offers (Smc/year, empty = monthly × 12)",
+          "penale_recesso_gas_eur": "Current gas withdrawal penalty (€, empty = not included)",
+          "comune": "Municipality for ARERA offers (empty = proposals unavailable)",
+          "cap": "Postcode for ARERA offers (optional)",
+          "proposte_arera_attive": "Show ARERA switch proposals",
+          "tipo_proposte": "Proposal types to show",
+          "soglia_risparmio_proposte_eur": "Minimum annual saving to alert (€/year)"
         }
       }
     },
     "error": {
-      "no_sources": "Seleziona almeno una zona riscaldamento o una pompa di calore."
+      "no_sources": "Select at least one heating zone/heat pump or configure an Energy parameter."
     },
     "abort": {
       "already_configured": "Habix Insights è già configurata."
@@ -30,8 +63,8 @@
   "options": {
     "step": {
       "init": {
-        "title": "Sorgenti Analisi Clima",
-        "description": "Scegli esplicitamente le entità da analizzare. Nessuna sorgente viene assunta in automatico; puoi modificarle in qualsiasi momento dalle opzioni.",
+        "title": "Habix Insights - Climate and Energy/Prices",
+        "description": "Explicitly choose Climate sources and Energy/Prices parameters (PUN/PSV, fixed vs indexed comparison, ARERA proposals). Energy keys reuse the Indici Energia names: an imported configuration is prefilled as-is. You can change everything anytime from options or the Habix Suite page.",
         "data": {
           "climate_zones": "Zone riscaldamento (climate)",
           "boiler_sensor": "Sensore richiesta caldaia (opzionale)",
@@ -44,7 +77,78 @@
           "gas_price_eur_smc": "Prezzo gas (opzionale, 0 = non usato)",
           "sample_interval_min": "Intervallo campionamento",
           "electricity_price_entity": "Sensore prezzo luce (opzionale)",
-          "gas_price_entity": "Sensore prezzo gas (opzionale)"
+          "gas_price_entity": "Sensore prezzo gas (opzionale)",
+          "months": "History months",
+          "prezzo_luce": "Current fixed electricity price (€/kWh, empty = comparison unavailable)",
+          "quota_luce": "Electricity fixed fee (€/month)",
+          "quota_indicizzata_luce": "Indexed offer electricity fee (€/month, empty = same)",
+          "scadenza_tariffa_luce": "Fixed electricity tariff expiry (empty = no reminder)",
+          "consumo_luce_entity": "Real monthly electricity use sensor (kWh/month, optional)",
+          "consumo_luce_kwh": "Manual monthly electricity use (kWh/month, empty = none)",
+          "spread_luce": "Indexed electricity spread (€/kWh, empty = comparison unavailable)",
+          "tipo_tariffa_luce": "Current electricity tariff type for appliance start cost (empty = deduce only if unambiguous)",
+          "potenza_avvio_w": "Appliance average power (W, empty = start cost unavailable)",
+          "durata_avvio_minuti": "Appliance cycle duration (minutes, empty = start cost unavailable)",
+          "prezzo_gas": "Current fixed gas price (€/Smc, empty = comparison unavailable)",
+          "quota_gas": "Gas fixed fee (€/month)",
+          "quota_indicizzata_gas": "Indexed offer gas fee (€/month, empty = same)",
+          "scadenza_tariffa_gas": "Fixed gas tariff expiry (empty = no reminder)",
+          "consumo_gas_entity": "Real monthly gas use sensor (Smc/month, optional)",
+          "consumo_gas_smc": "Manual monthly gas use (Smc/month, empty = none)",
+          "spread_gas": "Indexed gas spread (€/Smc, empty = comparison unavailable)",
+          "notify_service": "Alert/expiry notify service (e.g. notify.family, empty = none)",
+          "ore_confronto_avvio": "Appliance start comparison horizon (hours)",
+          "anticipo_scadenza_giorni": "Expiry reminder advance (days)",
+          "tipo_tariffa_gas": "Current gas tariff type (empty = deduce only if unambiguous)",
+          "scadenza_alternativa_luce": "Alternative electricity tariff expiry (empty = none)",
+          "scadenza_alternativa_gas": "Alternative gas tariff expiry (empty = none)",
+          "penale_recesso_luce_eur": "Current electricity withdrawal penalty (€, empty = not included)",
+          "consumo_annuo_luce_kwh": "Annual electricity use for offers (kWh/year, empty = monthly × 12)",
+          "consumo_annuo_gas_smc": "Annual gas use for offers (Smc/year, empty = monthly × 12)",
+          "penale_recesso_gas_eur": "Current gas withdrawal penalty (€, empty = not included)",
+          "comune": "Municipality for ARERA offers (empty = proposals unavailable)",
+          "cap": "Postcode for ARERA offers (optional)",
+          "proposte_arera_attive": "Show ARERA switch proposals",
+          "tipo_proposte": "Proposal types to show",
+          "soglia_risparmio_proposte_eur": "Minimum annual saving to alert (€/year)"
+        }
+      }
+    }
+  },
+  "issues": {
+    "fonte_non_leggibile": {
+      "title": "Habix Insights · Energy: PUN/PSV source unreadable",
+      "description": "Downloading from GME/ARERA failed or the format changed. Energy sensors show the last cached data; if it persists, the parser needs updating."
+    }
+  },
+  "services": {
+    "costo_avvio": {
+      "name": "Appliance start cost",
+      "description": "Cost of starting an appliance now vs in the next hours (raw material only). Parameters override the options; with a fixed tariff the saving is zero.",
+      "fields": {
+        "potenza_w": {
+          "name": "Power",
+          "description": "Average cycle power in W (empty = option value)"
+        },
+        "durata_minuti": {
+          "name": "Duration",
+          "description": "Cycle duration in minutes (empty = option value)"
+        },
+        "ore_confronto": {
+          "name": "Comparison hours",
+          "description": "How many hours ahead to compare starts (1-48)"
+        },
+        "tipo_tariffa": {
+          "name": "Tariff type",
+          "description": "fissa or indicizzata (empty = option value)"
+        },
+        "prezzo_luce": {
+          "name": "Fixed price",
+          "description": "Fixed electricity price in €/kWh (empty = option value)"
+        },
+        "spread_luce": {
+          "name": "Spread",
+          "description": "Indexed spread over PUN in €/kWh (empty = option value)"
         }
       }
     }

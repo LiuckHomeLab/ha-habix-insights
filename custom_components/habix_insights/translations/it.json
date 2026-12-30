@@ -2,8 +2,8 @@
   "config": {
     "step": {
       "user": {
-        "title": "Habix Insights - Analisi Clima",
-        "description": "Scegli esplicitamente le entità da analizzare. Nessuna sorgente viene assunta in automatico; puoi modificarle in qualsiasi momento dalle opzioni.",
+        "title": "Habix Insights - Clima ed Energia/Prezzi",
+        "description": "Scegli esplicitamente sorgenti Clima e parametri Energia/Prezzi (PUN/PSV, confronto fissa/indicizzata, proposte ARERA). Le chiavi Energia riusano i nomi di Indici Energia: una configurazione importata viene precompilata così com'è. Puoi modificare tutto in qualsiasi momento dalle opzioni o dalla pagina Habix Suite.",
         "data": {
           "climate_zones": "Zone riscaldamento (climate)",
           "boiler_sensor": "Sensore richiesta caldaia (opzionale)",
@@ -16,12 +16,45 @@
           "gas_price_eur_smc": "Prezzo gas (opzionale, 0 = non usato)",
           "sample_interval_min": "Intervallo campionamento",
           "electricity_price_entity": "Sensore prezzo luce (opzionale)",
-          "gas_price_entity": "Sensore prezzo gas (opzionale)"
+          "gas_price_entity": "Sensore prezzo gas (opzionale)",
+          "months": "Mesi di storico",
+          "prezzo_luce": "Prezzo luce fisso attuale (€/kWh, vuoto = confronto luce non disponibile)",
+          "quota_luce": "Quota fissa luce (€/mese)",
+          "quota_indicizzata_luce": "Quota fissa offerta indicizzata luce (€/mese, vuoto = uguale)",
+          "scadenza_tariffa_luce": "Scadenza tariffa fissa luce (vuoto = nessun promemoria)",
+          "consumo_luce_entity": "Sensore consumo luce mensile reale (kWh/mese, opzionale)",
+          "consumo_luce_kwh": "Consumo luce mensile manuale (kWh/mese, vuoto = nessuno)",
+          "spread_luce": "Spread indicizzato luce (€/kWh, vuoto = confronto non disponibile)",
+          "tipo_tariffa_luce": "Tipo tariffa luce attuale per il costo avvio (vuoto = dedotto solo se inequivocabile)",
+          "potenza_avvio_w": "Potenza media elettrodomestico (W, vuoto = costo avvio non disponibile)",
+          "durata_avvio_minuti": "Durata ciclo elettrodomestico (minuti, vuoto = costo avvio non disponibile)",
+          "prezzo_gas": "Prezzo gas fisso attuale (€/Smc, vuoto = confronto gas non disponibile)",
+          "quota_gas": "Quota fissa gas (€/mese)",
+          "quota_indicizzata_gas": "Quota fissa offerta indicizzata gas (€/mese, vuoto = uguale)",
+          "scadenza_tariffa_gas": "Scadenza tariffa fissa gas (vuoto = nessun promemoria)",
+          "consumo_gas_entity": "Sensore consumo gas mensile reale (Smc/mese, opzionale)",
+          "consumo_gas_smc": "Consumo gas mensile manuale (Smc/mese, vuoto = nessuno)",
+          "spread_gas": "Spread indicizzato gas (€/Smc, vuoto = confronto non disponibile)",
+          "notify_service": "Servizio notifica alert/scadenze (es. notify.famiglia, vuoto = nessuna)",
+          "ore_confronto_avvio": "Orizzonte confronto avvio elettrodomestico (ore)",
+          "anticipo_scadenza_giorni": "Anticipo promemoria scadenza (giorni)",
+          "tipo_tariffa_gas": "Tipo di tariffa gas attuale (vuoto = dedotto solo se inequivocabile)",
+          "scadenza_alternativa_luce": "Scadenza tariffa luce alternativa (vuoto = nessuna)",
+          "scadenza_alternativa_gas": "Scadenza tariffa gas alternativa (vuoto = nessuna)",
+          "penale_recesso_luce_eur": "Penale recesso contratto luce attuale (€, vuoto = non inclusa)",
+          "consumo_annuo_luce_kwh": "Consumo annuo luce per le proposte (kWh/anno, vuoto = mensile × 12)",
+          "consumo_annuo_gas_smc": "Consumo annuo gas per le proposte (Smc/anno, vuoto = mensile × 12)",
+          "penale_recesso_gas_eur": "Penale recesso contratto gas attuale (€, vuoto = non inclusa)",
+          "comune": "Comune per le proposte ARERA (vuoto = proposte non disponibili)",
+          "cap": "CAP per le proposte ARERA (facoltativo)",
+          "proposte_arera_attive": "Mostra proposte cambio offerta ARERA",
+          "tipo_proposte": "Tipi di proposta da mostrare",
+          "soglia_risparmio_proposte_eur": "Risparmio annuo minimo per l'avviso (€/anno)"
         }
       }
     },
     "error": {
-      "no_sources": "Seleziona almeno una zona riscaldamento o una pompa di calore."
+      "no_sources": "Seleziona almeno una zona riscaldamento/pompa di calore oppure configura un parametro Energia."
     },
     "abort": {
       "already_configured": "Habix Insights è già configurata."
@@ -30,8 +63,8 @@
   "options": {
     "step": {
       "init": {
-        "title": "Sorgenti Analisi Clima",
-        "description": "Scegli esplicitamente le entità da analizzare. Nessuna sorgente viene assunta in automatico; puoi modificarle in qualsiasi momento dalle opzioni.",
+        "title": "Habix Insights - Clima ed Energia/Prezzi",
+        "description": "Scegli esplicitamente sorgenti Clima e parametri Energia/Prezzi (PUN/PSV, confronto fissa/indicizzata, proposte ARERA). Le chiavi Energia riusano i nomi di Indici Energia: una configurazione importata viene precompilata così com'è. Puoi modificare tutto in qualsiasi momento dalle opzioni o dalla pagina Habix Suite.",
         "data": {
           "climate_zones": "Zone riscaldamento (climate)",
           "boiler_sensor": "Sensore richiesta caldaia (opzionale)",
@@ -44,7 +77,78 @@
           "gas_price_eur_smc": "Prezzo gas (opzionale, 0 = non usato)",
           "sample_interval_min": "Intervallo campionamento",
           "electricity_price_entity": "Sensore prezzo luce (opzionale)",
-          "gas_price_entity": "Sensore prezzo gas (opzionale)"
+          "gas_price_entity": "Sensore prezzo gas (opzionale)",
+          "months": "Mesi di storico",
+          "prezzo_luce": "Prezzo luce fisso attuale (€/kWh, vuoto = confronto luce non disponibile)",
+          "quota_luce": "Quota fissa luce (€/mese)",
+          "quota_indicizzata_luce": "Quota fissa offerta indicizzata luce (€/mese, vuoto = uguale)",
+          "scadenza_tariffa_luce": "Scadenza tariffa fissa luce (vuoto = nessun promemoria)",
+          "consumo_luce_entity": "Sensore consumo luce mensile reale (kWh/mese, opzionale)",
+          "consumo_luce_kwh": "Consumo luce mensile manuale (kWh/mese, vuoto = nessuno)",
+          "spread_luce": "Spread indicizzato luce (€/kWh, vuoto = confronto non disponibile)",
+          "tipo_tariffa_luce": "Tipo tariffa luce attuale per il costo avvio (vuoto = dedotto solo se inequivocabile)",
+          "potenza_avvio_w": "Potenza media elettrodomestico (W, vuoto = costo avvio non disponibile)",
+          "durata_avvio_minuti": "Durata ciclo elettrodomestico (minuti, vuoto = costo avvio non disponibile)",
+          "prezzo_gas": "Prezzo gas fisso attuale (€/Smc, vuoto = confronto gas non disponibile)",
+          "quota_gas": "Quota fissa gas (€/mese)",
+          "quota_indicizzata_gas": "Quota fissa offerta indicizzata gas (€/mese, vuoto = uguale)",
+          "scadenza_tariffa_gas": "Scadenza tariffa fissa gas (vuoto = nessun promemoria)",
+          "consumo_gas_entity": "Sensore consumo gas mensile reale (Smc/mese, opzionale)",
+          "consumo_gas_smc": "Consumo gas mensile manuale (Smc/mese, vuoto = nessuno)",
+          "spread_gas": "Spread indicizzato gas (€/Smc, vuoto = confronto non disponibile)",
+          "notify_service": "Servizio notifica alert/scadenze (es. notify.famiglia, vuoto = nessuna)",
+          "ore_confronto_avvio": "Orizzonte confronto avvio elettrodomestico (ore)",
+          "anticipo_scadenza_giorni": "Anticipo promemoria scadenza (giorni)",
+          "tipo_tariffa_gas": "Tipo di tariffa gas attuale (vuoto = dedotto solo se inequivocabile)",
+          "scadenza_alternativa_luce": "Scadenza tariffa luce alternativa (vuoto = nessuna)",
+          "scadenza_alternativa_gas": "Scadenza tariffa gas alternativa (vuoto = nessuna)",
+          "penale_recesso_luce_eur": "Penale recesso contratto luce attuale (€, vuoto = non inclusa)",
+          "consumo_annuo_luce_kwh": "Consumo annuo luce per le proposte (kWh/anno, vuoto = mensile × 12)",
+          "consumo_annuo_gas_smc": "Consumo annuo gas per le proposte (Smc/anno, vuoto = mensile × 12)",
+          "penale_recesso_gas_eur": "Penale recesso contratto gas attuale (€, vuoto = non inclusa)",
+          "comune": "Comune per le proposte ARERA (vuoto = proposte non disponibili)",
+          "cap": "CAP per le proposte ARERA (facoltativo)",
+          "proposte_arera_attive": "Mostra proposte cambio offerta ARERA",
+          "tipo_proposte": "Tipi di proposta da mostrare",
+          "soglia_risparmio_proposte_eur": "Risparmio annuo minimo per l'avviso (€/anno)"
+        }
+      }
+    }
+  },
+  "issues": {
+    "fonte_non_leggibile": {
+      "title": "Habix Insights · Energia: fonte PUN/PSV non leggibile",
+      "description": "Lo scarico da GME/ARERA è fallito o il formato è cambiato. I sensori Energia mostrano gli ultimi dati in cache; se persiste, il parser va aggiornato."
+    }
+  },
+  "services": {
+    "costo_avvio": {
+      "name": "Costo avvio elettrodomestico",
+      "description": "Costo di avvio ora rispetto alle ore successive (solo materia prima). I parametri vincono sulle opzioni; con tariffa fissa il risparmio è zero.",
+      "fields": {
+        "potenza_w": {
+          "name": "Potenza",
+          "description": "Potenza media del ciclo in W (vuoto = valore nelle opzioni)"
+        },
+        "durata_minuti": {
+          "name": "Durata",
+          "description": "Durata del ciclo in minuti (vuoto = valore nelle opzioni)"
+        },
+        "ore_confronto": {
+          "name": "Ore di confronto",
+          "description": "Quante ore avanti confrontare gli avvii (1-48)"
+        },
+        "tipo_tariffa": {
+          "name": "Tipo tariffa",
+          "description": "fissa o indicizzata (vuoto = valore nelle opzioni)"
+        },
+        "prezzo_luce": {
+          "name": "Prezzo fisso",
+          "description": "Prezzo luce fisso in €/kWh (vuoto = valore nelle opzioni)"
+        },
+        "spread_luce": {
+          "name": "Spread",
+          "description": "Spread indicizzato sopra il PUN in €/kWh (vuoto = valore nelle opzioni)"
         }
       }
     }

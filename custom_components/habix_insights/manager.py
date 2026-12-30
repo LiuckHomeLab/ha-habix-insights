@@ -1,4 +1,10 @@
-"""Manager Habix Insights: campionamento, Store, riepiloghi per la card."""
+"""Manager Habix Insights: campionamento Clima, Store, riepiloghi.
+
+Il modulo Energia/Prezzi ha un proprio coordinator
+(energy_coordinator.EnergyCoordinator) agganciato qui come
+``manager.energy``: ciclo di vita e cache indipendenti dal Clima,
+così un guasto delle fonti PUN/PSV non blocca l'analisi clima.
+"""
 
 from __future__ import annotations
 
@@ -36,6 +42,8 @@ from .const import (
     DOMAIN,
     HOURLY_RETENTION_DAYS,
 )
+from .energy_compare import merge_config
+from .energy_module import energy_configured, imported_energy_keys
 from .modules import modules_payload
 from .proposals import climate_proposals
 
@@ -43,10 +51,15 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def entry_config(entry: ConfigEntry) -> dict[str, Any]:
-    """Configurazione effettiva: opzioni sopra i dati iniziali."""
-    config = dict(entry.data)
-    config.update(entry.options)
-    return config
+    """Configurazione effettiva: opzioni sopra i dati iniziali.
+
+    Un None esplicito nelle opzioni cancella il valore (semantica
+    Indici Energia): svuotare un campo Energia lo rimuove davvero
+    invece di far riemergere il valore iniziale. Chiavi Clima ed
+    Energia convivono nella stessa entry; chiavi nascoste/sconosciute
+    (es. billy_entity importata) passano intatte.
+    """
+    return merge_config(dict(entry.data), dict(entry.options))
 
 
 def sources_status(config: dict) -> dict[str, Any]:
@@ -71,6 +84,10 @@ def sources_status(config: dict) -> dict[str, Any]:
         "outdoor_entity": config.get("outdoor_entity") or None,
         "pump_power_sensor": config.get("pump_power_sensor") or None,
         "pump_energy_sensor": config.get("pump_energy_sensor") or None,
+        "energy": {
+            "configured": energy_configured(config),
+            "config_keys_present": imported_energy_keys(config),
+        },
     }
 
 
@@ -88,6 +105,8 @@ class InsightsManager:
         self._last_energy_total: float | None = None
         self._unsubs: list = []
         self._listeners: list = []
+        # Coordinator modulo Energia/Prezzi, impostato da __init__.
+        self.energy = None
 
     @property
     def sample_interval_min(self) -> float:
@@ -253,6 +272,13 @@ class InsightsManager:
             },
             "modules": modules_payload(),
         }
+
+    def energy_report(self) -> dict:
+        """Report modulo Energia/Prezzi per websocket/card/Suite."""
+        if self.energy is None:
+            return {"module": "energy", "disponibile": False,
+                    "motivo": "modulo_energia_non_avviato"}
+        return self.energy.report()
 
     def today_summary(self) -> dict:
         return self.report("today")["summary"]
