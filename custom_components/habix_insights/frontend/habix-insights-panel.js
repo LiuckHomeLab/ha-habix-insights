@@ -1,8 +1,10 @@
-/* Habix Insights - pannello v0.2.3 (non modificabile, stile Habix) */
-const PANEL_VERSION = "0.2.3";
+/* Habix Insights - pannello v0.2.4 (non modificabile, stile Habix) */
+const PANEL_VERSION = "0.2.4";
 const MODULES = [
-  { id: "clima", label: "Clima", tag: "habix-insights-climate-card" },
-  { id: "energia", label: "Energia e prezzi", tag: "habix-insights-energy-card" },
+  { id: "clima", label: "Clima", tag: "habix-insights-climate-card",
+    url: "/habix_insights/habix-insights-climate-card.js" },
+  { id: "energia", label: "Energia e prezzi", tag: "habix-insights-energy-card",
+    url: "/habix_insights/habix-insights-energy-card.js" },
 ];
 
 class HabixInsightsPanel extends HTMLElement {
@@ -79,9 +81,19 @@ class HabixInsightsPanel extends HTMLElement {
     const mod = MODULES.find((m) => m.id === this._module) || MODULES[0];
     const content = this.shadowRoot.querySelector("#content");
     try {
-      await customElements.whenDefined(mod.tag);
+      if (!customElements.get(mod.tag)) {
+        await import(`${mod.url}?v=${PANEL_VERSION}`);
+      }
+      await Promise.race([
+        customElements.whenDefined(mod.tag),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("timeout")), 10000)),
+      ]);
     } catch (err) {
-      content.innerHTML = `<div class="loading">Modulo non disponibile. Ricarica la pagina.</div>`;
+      content.innerHTML = `<div class="loading">Modulo non caricato.
+        <button class="tab" id="retry">Riprova</button></div>`;
+      const retry = content.querySelector("#retry");
+      if (retry) retry.addEventListener("click", () => this._render());
       return;
     }
     if (this._module !== mod.id) return;
@@ -93,8 +105,8 @@ class HabixInsightsPanel extends HTMLElement {
   }
 }
 
-if (!customElements.get("habix-insights-panel-0-2-3")) {
-  customElements.define("habix-insights-panel-0-2-3", HabixInsightsPanel);
+if (!customElements.get("habix-insights-panel-0-2-4")) {
+  customElements.define("habix-insights-panel-0-2-4", HabixInsightsPanel);
 }
 if (!customElements.get("habix-insights-panel")) {
   customElements.define("habix-insights-panel", class extends HabixInsightsPanel {});
