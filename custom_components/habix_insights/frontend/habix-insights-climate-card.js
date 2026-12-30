@@ -1,5 +1,6 @@
-/* Habix Insights - card Analisi Clima v0.2.6 */
-const HABIX_INSIGHTS_VERSION = "0.2.6";
+/* Habix Insights - card Analisi Clima v0.2.7 */
+(() => {
+const HABIX_INSIGHTS_VERSION = "0.2.7";
 
 class HabixInsightsClimateCard extends HTMLElement {
   constructor() {
@@ -298,3 +299,4 @@ window.customCards.push({
   description: "Analisi utilizzo riscaldamento e pompe di calore con proposte e storico.",
   preview: false,
 });
+})();
