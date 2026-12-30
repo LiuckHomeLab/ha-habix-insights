@@ -1,6 +1,6 @@
-/* Habix Insights - pannello v0.2.7 (non modificabile, stile Habix) */
+/* Habix Insights - pannello v0.2.8 (non modificabile, stile Habix) */
 (() => {
-const PANEL_VERSION = "0.2.7";
+const PANEL_VERSION = "0.2.8";
 const MODULES = [
   { id: "clima", label: "Clima", tag: "habix-insights-climate-card",
     url: "/habix_insights/habix-insights-climate-card.js" },

@@ -1,7 +1,7 @@
 """Costanti Habix Insights (moduli Clima ed Energia/Prezzi)."""
 
 DOMAIN = "habix_insights"
-VERSION = "0.2.7"
+VERSION = "0.2.8"
 CARD_URL = "/habix_insights/habix-insights-climate-card.js"
 ENERGY_CARD_URL = "/habix_insights/habix-insights-energy-card.js"
 CARD_URLS = (CARD_URL, ENERGY_CARD_URL)

@@ -71,8 +71,10 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             frontend_dir = os.path.join(os.path.dirname(__file__), "frontend")
             await hass.http.async_register_static_paths(
                 [StaticPathConfig("/habix_insights", frontend_dir, False)])
-            for card_url in CARD_URLS:
-                add_extra_js_url(hass, f"{card_url}?v={VERSION}")
+            # Niente add_extra_js_url: le card le carica il pannello.
+            # Caricarle globalmente a ogni sessione frontend, in
+            # convivenza con Indici Energia, ha reso nera l'intera
+            # interfaccia (30/12/2026).
             from homeassistant.components.frontend import (
                 async_register_built_in_panel,
                 async_remove_panel,
