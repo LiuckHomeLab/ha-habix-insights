@@ -1,5 +1,5 @@
-/* Habix Insights - pannello v0.2.4 (non modificabile, stile Habix) */
-const PANEL_VERSION = "0.2.4";
+/* Habix Insights - pannello v0.2.5 (non modificabile, stile Habix) */
+const PANEL_VERSION = "0.2.5";
 const MODULES = [
   { id: "clima", label: "Clima", tag: "habix-insights-climate-card",
     url: "/habix_insights/habix-insights-climate-card.js" },
@@ -82,7 +82,17 @@ class HabixInsightsPanel extends HTMLElement {
     const content = this.shadowRoot.querySelector("#content");
     try {
       if (!customElements.get(mod.tag)) {
-        await import(`${mod.url}?v=${PANEL_VERSION}`);
+        try {
+          await import(`${mod.url}?v=${PANEL_VERSION}`);
+        } catch (importErr) {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = `${mod.url}?v=${PANEL_VERSION}`;
+            script.onload = resolve;
+            script.onerror = reject;
+            document.head.appendChild(script);
+          });
+        }
       }
       await Promise.race([
         customElements.whenDefined(mod.tag),
@@ -105,9 +115,10 @@ class HabixInsightsPanel extends HTMLElement {
   }
 }
 
-if (!customElements.get("habix-insights-panel-0-2-4")) {
-  customElements.define("habix-insights-panel-0-2-4", HabixInsightsPanel);
-}
-if (!customElements.get("habix-insights-panel")) {
-  customElements.define("habix-insights-panel", class extends HabixInsightsPanel {});
+for (const tag of ["habix-insights-panel", "habix-insights-panel-0-2-2",
+                   "habix-insights-panel-0-2-3", "habix-insights-panel-0-2-4",
+                   "habix-insights-panel-0-2-5"]) {
+  if (!customElements.get(tag)) {
+    customElements.define(tag, class extends HabixInsightsPanel {});
+  }
 }
