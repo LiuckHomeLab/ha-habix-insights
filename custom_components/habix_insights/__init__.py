@@ -20,6 +20,11 @@ from homeassistant.helpers import config_validation as cv
 from .const import (
     CARD_URLS,
     DOMAIN,
+    PANEL_ELEMENT,
+    PANEL_ICON,
+    PANEL_TITLE,
+    PANEL_URL,
+    PANEL_URL_PATH,
     TARIFFA_FISSA,
     TARIFFA_INDICIZZATA,
     VERSION,
@@ -67,6 +72,22 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
                 [StaticPathConfig("/habix_insights", frontend_dir, False)])
             for card_url in CARD_URLS:
                 add_extra_js_url(hass, f"{card_url}?v={VERSION}")
+            from homeassistant.components.frontend import (
+                async_register_built_in_panel,
+                async_remove_panel,
+            )
+            try:
+                async_remove_panel(hass, PANEL_URL_PATH)
+            except (KeyError, ValueError):
+                pass
+            async_register_built_in_panel(
+                hass, component_name="custom", sidebar_title=PANEL_TITLE,
+                sidebar_icon=PANEL_ICON, frontend_url_path=PANEL_URL_PATH,
+                config={"_panel_custom": {
+                    "name": PANEL_ELEMENT,
+                    "module_url": f"{PANEL_URL}?v={VERSION}",
+                    "embed_iframe": False, "trust_external": False}},
+                require_admin=False)
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Registrazione card Habix Insights fallita")
     return True

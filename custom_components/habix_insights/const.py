@@ -1,10 +1,15 @@
 """Costanti Habix Insights (moduli Clima ed Energia/Prezzi)."""
 
 DOMAIN = "habix_insights"
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 CARD_URL = "/habix_insights/habix-insights-climate-card.js"
 ENERGY_CARD_URL = "/habix_insights/habix-insights-energy-card.js"
 CARD_URLS = (CARD_URL, ENERGY_CARD_URL)
+PANEL_URL = "/habix_insights/habix-insights-panel.js"
+PANEL_ELEMENT = "habix-insights-panel-0-2-2"
+PANEL_URL_PATH = "habix-insights"
+PANEL_TITLE = "Habix Insights"
+PANEL_ICON = "mdi:chart-line"
 
 # --- Modulo Clima (chiavi invariate dalla 0.1.0) ---
 CONF_CLIMATE_ZONES = "climate_zones"
