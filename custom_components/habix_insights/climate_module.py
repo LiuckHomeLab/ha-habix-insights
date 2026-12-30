@@ -11,6 +11,7 @@ modalità heat.
 from __future__ import annotations
 
 from typing import Any
+import re
 
 
 def _num(value: Any) -> float | None:
@@ -18,6 +19,28 @@ def _num(value: Any) -> float | None:
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+def _display_name(hass, entity_id: str, friendly: str | None) -> str:
+    """Nome leggibile: nome entità dal registry, senza prefisso gateway."""
+    try:
+        from homeassistant.helpers import entity_registry as er
+        entry = er.async_get(hass).async_get(entity_id)
+    except Exception:
+        entry = None
+    if entry is not None:
+        for candidate in (entry.name, entry.original_name):
+            if candidate:
+                return _clean_name(str(candidate))
+    return _clean_name(friendly or entity_id)
+
+
+def _clean_name(name: str) -> str:
+    cleaned = re.sub(
+        r"^Gateway\s+(?:piano\s+terra|piano\s+primo|seminterrato)\s+",
+        "", name.strip(), flags=re.IGNORECASE)
+    cleaned = re.sub(r"^Climatizzatore\s+", "", cleaned, flags=re.IGNORECASE)
+    return cleaned[:1].upper() + cleaned[1:] if cleaned else name
 
 
 def _climate_snapshot(hass, entity_id: str, *, is_pump: bool) -> dict | None:
@@ -41,7 +64,7 @@ def _climate_snapshot(hass, entity_id: str, *, is_pump: bool) -> dict | None:
         active = None
     return {
         "id": entity_id,
-        "name": attrs.get("friendly_name") or entity_id,
+        "name": _display_name(hass, entity_id, attrs.get("friendly_name")),
         "active": active,
         "current": current,
         "target": target,

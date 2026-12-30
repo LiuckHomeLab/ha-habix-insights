@@ -1,5 +1,5 @@
-/* Habix Insights - card Analisi Clima v0.2.0 */
-const HABIX_INSIGHTS_VERSION = "0.2.0";
+/* Habix Insights - card Analisi Clima v0.2.1 */
+const HABIX_INSIGHTS_VERSION = "0.2.1";
 
 class HabixInsightsClimateCard extends HTMLElement {
   constructor() {
@@ -98,9 +98,10 @@ class HabixInsightsClimateCard extends HTMLElement {
         .label{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--secondary-text-color,#a8adb3)}
         .value{font-size:21px;font-weight:700;margin:2px 0}.note{font-size:12px;color:var(--secondary-text-color,#a8adb3)}
         h3{font-size:14px;margin:18px 0 8px}
-        .row{display:flex;align-items:center;gap:8px;font-size:12.5px;margin:7px 0}
-        .row .name{width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .bar{flex:1;height:8px;border-radius:99px;background:rgba(127,127,127,.25);overflow:hidden}
+        .row{display:grid;grid-template-columns:1fr auto auto;align-items:center;
+          column-gap:8px;row-gap:4px;font-size:13px;margin:10px 0}
+        .row .name{font-weight:600;overflow-wrap:anywhere}
+        .bar{grid-column:1/-1;height:8px;border-radius:99px;background:rgba(127,127,127,.25);overflow:hidden}
         .fill{height:100%;background:#e07a2f;border-radius:99px}.fill.blue{background:#3d8bfd}
         .timeline{display:grid;grid-template-columns:repeat(24,1fr);gap:2px}
         .hour{height:20px;border-radius:4px;background:rgba(127,127,127,.22)}
@@ -188,14 +189,14 @@ class HabixInsightsClimateCard extends HTMLElement {
     const maxZone = Math.max(1, ...(s.zones || []).map((z) => z.active_minutes));
     const ranking = (s.zones || []).map((z) => `
       <div class="row"><span class="name">${this._esc(z.name)}</span>
-        <div class="bar"><div class="fill" style="width:${Math.round(100 * z.active_minutes / maxZone)}%"></div></div>
-        <b>${this._fmtHours(z.active_hours)}</b><span class="note">${z.share_pct}%</span></div>`).join("")
+        <b>${this._fmtHours(z.active_hours)}</b><span class="note">${z.share_pct}%</span>
+        <div class="bar"><div class="fill" style="width:${Math.round(100 * z.active_minutes / maxZone)}%"></div></div></div>`).join("")
       || `<div class="note">Nessuna zona configurata o nessun dato nel periodo.</div>`;
     const maxPump = Math.max(1, ...(s.pumps || []).map((p) => p.active_minutes));
     const pumpRows = (s.pumps || []).map((p) => `
       <div class="row"><span class="name">${this._esc(p.name)}</span>
-        <div class="bar"><div class="fill blue" style="width:${Math.round(100 * p.active_minutes / maxPump)}%"></div></div>
-        <b>${this._fmtHours(p.active_hours)}</b><span class="note">${p.cycles} cicli</span></div>`).join("");
+        <b>${this._fmtHours(p.active_hours)}</b><span class="note">${p.cycles} cicli</span>
+        <div class="bar"><div class="fill blue" style="width:${Math.round(100 * p.active_minutes / maxPump)}%"></div></div></div>`).join("");
     const timeline = (data.hourly_today || []).map((h) => {
       const cls = h.boiler_minutes > 0 && h.pump_minutes > 0 ? "both"
         : h.boiler_minutes > 0 ? "on" : h.pump_minutes > 0 ? "pump" : "";
