@@ -1,4 +1,4 @@
-/* Habix Insights - card Energia/Prezzi v0.2.8 */
+/* Habix Insights - card Energia/Prezzi v0.2.9 */
 // custom:habix-insights-energy-card (+ -luce-card / -gas-card) e alias
 // di compatibilità custom:indici-energia-card, -luce-card, -gas-card
 // (migrati da Indici Energia): ogni tag è registrato solo se non già
@@ -6,7 +6,7 @@
 // registrazione doppia rompe la sessione frontend, in qualsiasi
 // ordine i due script vengano caricati.
 (() => {
-const VERSION = "0.2.8";
+const VERSION = "0.2.9";
 const MESI = ["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
 const MESI_L = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

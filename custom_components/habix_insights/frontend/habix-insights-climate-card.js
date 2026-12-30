@@ -1,6 +1,6 @@
-/* Habix Insights - card Analisi Clima v0.2.8 */
+/* Habix Insights - card Analisi Clima v0.2.9 */
 (() => {
-const HABIX_INSIGHTS_VERSION = "0.2.8";
+const HABIX_INSIGHTS_VERSION = "0.2.9";
 
 class HabixInsightsClimateCard extends HTMLElement {
   constructor() {
