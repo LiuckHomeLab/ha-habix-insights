@@ -1,5 +1,5 @@
-/* Habix Insights - pannello v0.2.5 (non modificabile, stile Habix) */
-const PANEL_VERSION = "0.2.5";
+/* Habix Insights - pannello v0.2.6 (non modificabile, stile Habix) */
+const PANEL_VERSION = "0.2.6";
 const MODULES = [
   { id: "clima", label: "Clima", tag: "habix-insights-climate-card",
     url: "/habix_insights/habix-insights-climate-card.js" },
@@ -38,8 +38,8 @@ class HabixInsightsPanel extends HTMLElement {
         header{display:flex;align-items:center;gap:12px;padding:12px 16px;
           border-bottom:1px solid var(--divider-color,rgba(255,255,255,.12))}
         .menu{background:none;border:0;color:inherit;font-size:22px;cursor:pointer;padding:4px}
-        .logo{width:34px;height:34px;border-radius:9px;background:#f4f6f8;
-          display:flex;align-items:center;justify-content:center}
+        .logo{width:34px;height:34px;border-radius:9px;overflow:hidden;flex:none}
+        .logo img{display:block;width:34px;height:34px}
         h1{font-size:19px;margin:0;font-weight:600}
         .sub{font-size:12px;color:var(--secondary-text-color,#a8adb3)}
         main{max-width:980px;margin:0 auto;padding:14px}
@@ -51,15 +51,7 @@ class HabixInsightsPanel extends HTMLElement {
       </style>
       <header>
         <button class="menu" id="menu" aria-label="Menu">☰</button>
-        <div class="logo"><svg viewBox="0 0 100 100" width="26" height="26" aria-hidden="true">
-          <defs><linearGradient id="hg" x1="0" x2="1"><stop offset="0" stop-color="#0091c9"/>
-          <stop offset="1" stop-color="#673ab7"/></linearGradient></defs>
-          <path d="M18 46 L50 18 L82 46" fill="none" stroke="url(#hg)" stroke-width="10"
-            stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M20 68 Q35 55 50 68 T80 68" fill="none" stroke="#f5b301" stroke-width="9"
-            stroke-linecap="round"/>
-          <path d="M20 84 Q35 71 50 84 T80 84" fill="none" stroke="url(#hg)" stroke-width="9"
-            stroke-linecap="round" opacity=".55"/></svg></div>
+        <div class="logo"><img src="/habix_insights/logo.png" alt="" width="34" height="34"></div>
         <div><h1>Habix Insights</h1><div class="sub">Analisi, storico e proposte · v${PANEL_VERSION}</div></div>
       </header>
       <main>
