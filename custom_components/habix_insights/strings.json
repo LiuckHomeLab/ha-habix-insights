@@ -1,0 +1,52 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Habix Insights - Analisi Clima",
+        "description": "Scegli esplicitamente le entità da analizzare. Nessuna sorgente viene assunta in automatico; puoi modificarle in qualsiasi momento dalle opzioni.",
+        "data": {
+          "climate_zones": "Zone riscaldamento (climate)",
+          "boiler_sensor": "Sensore richiesta caldaia (opzionale)",
+          "heat_pumps": "Pompe di calore / climatizzatori (climate)",
+          "outdoor_entity": "Meteo o temperatura esterna (opzionale)",
+          "pump_power_sensor": "Sensore potenza pompe reale (opzionale)",
+          "pump_energy_sensor": "Sensore energia pompe reale (opzionale)",
+          "pump_power_w": "Potenza tipica pompa per stima",
+          "electricity_price_eur_kwh": "Prezzo luce (opzionale, 0 = non usato)",
+          "gas_price_eur_smc": "Prezzo gas (opzionale, 0 = non usato)",
+          "sample_interval_min": "Intervallo campionamento",
+          "electricity_price_entity": "Sensore prezzo luce (opzionale)",
+          "gas_price_entity": "Sensore prezzo gas (opzionale)"
+        }
+      }
+    },
+    "error": {
+      "no_sources": "Seleziona almeno una zona riscaldamento o una pompa di calore."
+    },
+    "abort": {
+      "already_configured": "Habix Insights è già configurata."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sorgenti Analisi Clima",
+        "description": "Scegli esplicitamente le entità da analizzare. Nessuna sorgente viene assunta in automatico; puoi modificarle in qualsiasi momento dalle opzioni.",
+        "data": {
+          "climate_zones": "Zone riscaldamento (climate)",
+          "boiler_sensor": "Sensore richiesta caldaia (opzionale)",
+          "heat_pumps": "Pompe di calore / climatizzatori (climate)",
+          "outdoor_entity": "Meteo o temperatura esterna (opzionale)",
+          "pump_power_sensor": "Sensore potenza pompe reale (opzionale)",
+          "pump_energy_sensor": "Sensore energia pompe reale (opzionale)",
+          "pump_power_w": "Potenza tipica pompa per stima",
+          "electricity_price_eur_kwh": "Prezzo luce (opzionale, 0 = non usato)",
+          "gas_price_eur_smc": "Prezzo gas (opzionale, 0 = non usato)",
+          "sample_interval_min": "Intervallo campionamento",
+          "electricity_price_entity": "Sensore prezzo luce (opzionale)",
+          "gas_price_entity": "Sensore prezzo gas (opzionale)"
+        }
+      }
+    }
+  }
+}

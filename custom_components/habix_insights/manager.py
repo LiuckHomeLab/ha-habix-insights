@@ -1,0 +1,258 @@
+"""Manager Habix Insights: campionamento, Store, riepiloghi per la card."""
+
+from __future__ import annotations
+
+import logging
+from datetime import timedelta
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_time_interval,
+)
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .aggregates import (
+    add_sample,
+    daily_series,
+    date_range,
+    empty_bucket,
+    hourly_series,
+    merge_buckets,
+    prune,
+    summarize,
+)
+from .climate_module import climate_snapshot, configured_entities
+from .const import (
+    CONF_CLIMATE_ZONES,
+    CONF_HEAT_PUMPS,
+    CONF_SAMPLE_INTERVAL_MIN,
+    DAILY_RETENTION_DAYS,
+    DEFAULT_PUMP_POWER_W,
+    DEFAULT_SAMPLE_INTERVAL_MIN,
+    DOMAIN,
+    HOURLY_RETENTION_DAYS,
+)
+from .modules import modules_payload
+from .proposals import climate_proposals
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def entry_config(entry: ConfigEntry) -> dict[str, Any]:
+    """Configurazione effettiva: opzioni sopra i dati iniziali."""
+    config = dict(entry.data)
+    config.update(entry.options)
+    return config
+
+
+def sources_status(config: dict) -> dict[str, Any]:
+    """Cosa è configurato e cosa manca: mai sorgenti assunte in silenzio."""
+    missing = []
+    if not config.get(CONF_CLIMATE_ZONES):
+        missing.append("zone riscaldamento")
+    if not config.get(CONF_HEAT_PUMPS):
+        missing.append("pompe di calore / climatizzatori")
+    optional_missing = []
+    if not config.get("boiler_sensor"):
+        optional_missing.append("sensore richiesta caldaia")
+    if not config.get("outdoor_entity"):
+        optional_missing.append("meteo / temperatura esterna")
+    return {
+        "configured": not missing,
+        "missing": missing,
+        "optional_missing": optional_missing,
+        "zones": list(config.get(CONF_CLIMATE_ZONES) or []),
+        "heat_pumps": list(config.get(CONF_HEAT_PUMPS) or []),
+        "boiler_sensor": config.get("boiler_sensor") or None,
+        "outdoor_entity": config.get("outdoor_entity") or None,
+        "pump_power_sensor": config.get("pump_power_sensor") or None,
+        "pump_energy_sensor": config.get("pump_energy_sensor") or None,
+    }
+
+
+class InsightsManager:
+    """Campiona le sorgenti configurate e accumula bucket persistenti."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.config = entry_config(entry)
+        self._store: Store = Store(hass, 1, f"{DOMAIN}_{entry.entry_id}")
+        self._data: dict[str, Any] = {"hourly": {}, "daily": {}}
+        self._last_sample_at = None
+        self._previous_active: dict[str, bool] = {}
+        self._last_energy_total: float | None = None
+        self._unsubs: list = []
+        self._listeners: list = []
+
+    @property
+    def sample_interval_min(self) -> float:
+        try:
+            return max(1.0, float(self.config.get(
+                CONF_SAMPLE_INTERVAL_MIN, DEFAULT_SAMPLE_INTERVAL_MIN)))
+        except (TypeError, ValueError):
+            return float(DEFAULT_SAMPLE_INTERVAL_MIN)
+
+    async def async_start(self) -> None:
+        try:
+            stored = await self._store.async_load()
+            if isinstance(stored, dict):
+                if isinstance(stored.get("hourly"), dict):
+                    self._data["hourly"] = stored["hourly"]
+                if isinstance(stored.get("daily"), dict):
+                    self._data["daily"] = stored["daily"]
+        except Exception:  # noqa: BLE001 - store corrotto non blocca il setup
+            _LOGGER.exception("Archivio Habix Insights non leggibile, riparto vuoto")
+        interval = timedelta(minutes=self.sample_interval_min)
+        self._unsubs.append(async_track_time_interval(
+            self.hass, self._async_tick, interval))
+        entities = configured_entities(self.config)
+        if entities:
+            self._unsubs.append(async_track_state_change_event(
+                self.hass, entities, self._on_state_change))
+        # Primo campione: fissa la base senza accumulare tempo ignoto.
+        self._sample(initial=True)
+
+    def async_stop(self) -> None:
+        for unsub in self._unsubs:
+            unsub()
+        self._unsubs = []
+
+    def add_listener(self, listener) -> Any:
+        self._listeners.append(listener)
+
+        def _remove() -> None:
+            if listener in self._listeners:
+                self._listeners.remove(listener)
+        return _remove
+
+    @callback
+    def _on_state_change(self, _event) -> None:
+        self._sample()
+
+    async def _async_tick(self, _now) -> None:
+        self._sample()
+
+    def _sample(self, *, initial: bool = False) -> None:
+        now = dt_util.now()
+        if self._last_sample_at is None or initial:
+            self._last_sample_at = now
+            snapshot = climate_snapshot(self.hass, self.config)
+            self._previous_active = add_sample(
+                empty_bucket(), snapshot, 0, self._previous_active)
+            self._last_energy_total = snapshot.get("pump_energy_total_kwh")
+            return
+        delta_min = (now - self._last_sample_at).total_seconds() / 60
+        self._last_sample_at = now
+        # Cap anti-gap: dopo restart/pausa lunga il tempo ignoto non si
+        # attribuisce allo stato corrente.
+        cap = max(2 * self.sample_interval_min, 5.0)
+        minutes = min(delta_min, cap)
+        if minutes <= 0:
+            return
+        snapshot = climate_snapshot(self.hass, self.config)
+        energy_total = snapshot.get("pump_energy_total_kwh")
+        if energy_total is not None and self._last_energy_total is not None:
+            delta_kwh = energy_total - self._last_energy_total
+            # Reset contatore o salto anomalo: ignora.
+            snapshot["pump_energy_delta_kwh"] = (
+                delta_kwh if 0 <= delta_kwh <= 10 else None)
+        if energy_total is not None:
+            self._last_energy_total = energy_total
+        hourly_key = now.strftime("%Y-%m-%dT%H")
+        daily_key = now.strftime("%Y-%m-%d")
+        hourly = self._data["hourly"].setdefault(hourly_key, empty_bucket())
+        daily = self._data["daily"].setdefault(daily_key, empty_bucket())
+        previous = self._previous_active
+        self._previous_active = add_sample(hourly, snapshot, minutes, previous)
+        add_sample(daily, snapshot, minutes, previous)
+        prune(self._data, now.date(), HOURLY_RETENTION_DAYS,
+              DAILY_RETENTION_DAYS)
+        self._store.async_delay_save(lambda: self._data, 60)
+        for listener in list(self._listeners):
+            listener()
+
+    # ---------------------------------------------------------- riepiloghi
+    def _summary_kwargs(self) -> dict:
+        def _price(key, entity_key):
+            # Sorgente prezzo generica: entity configurata vince sul
+            # valore fisso; nessuna dipendenza da Indici Energia.
+            entity_id = self.config.get(entity_key)
+            if entity_id:
+                state = self.hass.states.get(entity_id)
+                if state is not None:
+                    try:
+                        value = float(state.state)
+                        if value > 0:
+                            return value
+                    except (TypeError, ValueError):
+                        pass
+            try:
+                value = float(self.config.get(key))
+                return value if value > 0 else None
+            except (TypeError, ValueError):
+                return None
+        try:
+            power = float(self.config.get("pump_power_w",
+                                          DEFAULT_PUMP_POWER_W))
+        except (TypeError, ValueError):
+            power = float(DEFAULT_PUMP_POWER_W)
+        return {"pump_power_w": power,
+                "electricity_price": _price("electricity_price_eur_kwh",
+                                            "electricity_price_entity")}
+
+    def report(self, kind: str = "today", start: str | None = None,
+               end: str | None = None) -> dict[str, Any]:
+        today = dt_util.now().date()
+        first, last = date_range(kind, today, start, end)
+        days = (last - first).days + 1
+        daily = self._data.get("daily") or {}
+        kwargs = self._summary_kwargs()
+        buckets = [daily[d.isoformat()] for d in
+                   (first + timedelta(days=i) for i in range(days))
+                   if d.isoformat() in daily]
+        summary = summarize(merge_buckets(buckets), **kwargs)
+        prev_first = first - timedelta(days=days)
+        prev_buckets = [daily[d.isoformat()] for d in
+                        (prev_first + timedelta(days=i) for i in range(days))
+                        if d.isoformat() in daily]
+        previous = summarize(merge_buckets(prev_buckets), **kwargs)
+        series = daily_series(daily, first, last, **kwargs)
+        days_with_data = sum(1 for item in series if item["has_data"])
+        return {
+            "range": {"kind": kind, "start": first.isoformat(),
+                      "end": last.isoformat(), "days": days},
+            "summary": summary,
+            "previous": {
+                "boiler_hours": previous["boiler_hours"],
+                "pump_minutes": previous["pump_minutes"],
+                "outdoor_avg": previous["outdoor_avg"],
+            },
+            "daily": series,
+            "hourly_today": hourly_series(self._data.get("hourly") or {},
+                                          today),
+            "proposals": climate_proposals(
+                summary, days_with_data=days_with_data, period_days=days),
+            "sources": sources_status(self.config),
+            "limits": [
+                "Ore caldaia = ore di richiesta calore stimata, non "
+                "fiamma reale.",
+                "Consumo pompe stimato dalla potenza tipica finché non "
+                "è configurato un sensore energia reale.",
+            ],
+            "prices": {
+                "electricity_eur_kwh": kwargs["electricity_price"],
+                "gas_eur_smc": self.config.get("gas_price_eur_smc"),
+                "electricity_entity": self.config.get(
+                    "electricity_price_entity") or None,
+                "gas_entity": self.config.get("gas_price_entity") or None,
+            },
+            "modules": modules_payload(),
+        }
+
+    def today_summary(self) -> dict:
+        return self.report("today")["summary"]

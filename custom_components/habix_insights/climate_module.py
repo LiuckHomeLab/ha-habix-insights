@@ -1,0 +1,101 @@
+"""Modulo Clima di Habix Insights: legge entità HA esistenti.
+
+Nessuna dipendenza da integrazioni sorgente: zone e pompe sono entity
+climate qualsiasi, la richiesta caldaia un binary_sensor qualsiasi.
+Richiesta reale zona: hvac_action=heating; se l'entità non espone
+hvac_action, fallback documentato: modalità heat e ambiente sotto
+target di almeno 0,2 °C. Pompa attiva: hvac_action=heating, fallback
+modalità heat.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+
+def _num(value: Any) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _climate_snapshot(hass, entity_id: str, *, is_pump: bool) -> dict | None:
+    state = hass.states.get(entity_id)
+    if state is None or state.state in ("unavailable", "unknown"):
+        return {"id": entity_id, "name": entity_id, "active": None,
+                "current": None, "target": None}
+    attrs = state.attributes or {}
+    current = _num(attrs.get("current_temperature"))
+    target = _num(attrs.get("temperature"))
+    action = attrs.get("hvac_action")
+    if action:
+        active = action == "heating"
+    elif state.state != "heat":
+        active = False
+    elif is_pump:
+        active = True
+    elif current is not None and target is not None:
+        active = current < target - 0.2
+    else:
+        active = None
+    return {
+        "id": entity_id,
+        "name": attrs.get("friendly_name") or entity_id,
+        "active": active,
+        "current": current,
+        "target": target,
+    }
+
+
+def climate_snapshot(hass, config: dict) -> dict:
+    """Snapshot normalizzato per il core aggregati."""
+    boiler = None
+    boiler_entity = config.get("boiler_sensor")
+    if boiler_entity:
+        state = hass.states.get(boiler_entity)
+        if state is not None and state.state in ("on", "off"):
+            boiler = state.state == "on"
+    outdoor = None
+    outdoor_entity = config.get("outdoor_entity")
+    if outdoor_entity:
+        state = hass.states.get(outdoor_entity)
+        if state is not None:
+            outdoor = _num((state.attributes or {}).get("temperature"))
+            if outdoor is None:
+                outdoor = _num(state.state)
+    def _sensor_value(key):
+        entity_id = config.get(key)
+        if not entity_id:
+            return None
+        state = hass.states.get(entity_id)
+        if state is None:
+            return None
+        value = _num(state.state)
+        unit = str((state.attributes or {}).get("unit_of_measurement") or "")
+        if value is not None and unit == "Wh":
+            value /= 1000
+        if value is not None and unit == "kW":
+            value *= 1000
+        return value
+
+    return {
+        "boiler_active": boiler,
+        "outdoor": outdoor,
+        "pump_power_w": _sensor_value("pump_power_sensor"),
+        "pump_energy_total_kwh": _sensor_value("pump_energy_sensor"),
+        "zones": [_climate_snapshot(hass, e, is_pump=False)
+                  for e in config.get("climate_zones") or []],
+        "pumps": [_climate_snapshot(hass, e, is_pump=True)
+                  for e in config.get("heat_pumps") or []],
+    }
+
+
+def configured_entities(config: dict) -> list[str]:
+    entities = list(config.get("climate_zones") or [])
+    entities += list(config.get("heat_pumps") or [])
+    for key in ("boiler_sensor", "outdoor_entity",
+                "pump_power_sensor", "pump_energy_sensor"):
+        if config.get(key):
+            entities.append(config[key])
+    return entities

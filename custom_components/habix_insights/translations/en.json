@@ -1,0 +1,52 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Habix Insights - Climate analysis",
+        "description": "Explicitly choose the entities to analyse. No source is assumed automatically; you can change them anytime from options.",
+        "data": {
+          "climate_zones": "Climate Zones",
+          "boiler_sensor": "Boiler Sensor",
+          "heat_pumps": "Heat Pumps",
+          "outdoor_entity": "Outdoor Entity",
+          "pump_power_sensor": "Pump Power Sensor",
+          "pump_energy_sensor": "Pump Energy Sensor",
+          "pump_power_w": "Pump Power W",
+          "electricity_price_eur_kwh": "Electricity Price Eur Kwh",
+          "gas_price_eur_smc": "Gas Price Eur Smc",
+          "sample_interval_min": "Sample Interval Min",
+          "electricity_price_entity": "Sensore prezzo luce (opzionale)",
+          "gas_price_entity": "Sensore prezzo gas (opzionale)"
+        }
+      }
+    },
+    "error": {
+      "no_sources": "Select at least one heating zone or heat pump."
+    },
+    "abort": {
+      "already_configured": "Habix Insights è già configurata."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sorgenti Analisi Clima",
+        "description": "Explicitly choose the entities to analyse. No source is assumed automatically; you can change them anytime from options.",
+        "data": {
+          "climate_zones": "Climate Zones",
+          "boiler_sensor": "Boiler Sensor",
+          "heat_pumps": "Heat Pumps",
+          "outdoor_entity": "Outdoor Entity",
+          "pump_power_sensor": "Pump Power Sensor",
+          "pump_energy_sensor": "Pump Energy Sensor",
+          "pump_power_w": "Pump Power W",
+          "electricity_price_eur_kwh": "Electricity Price Eur Kwh",
+          "gas_price_eur_smc": "Gas Price Eur Smc",
+          "sample_interval_min": "Sample Interval Min",
+          "electricity_price_entity": "Sensore prezzo luce (opzionale)",
+          "gas_price_entity": "Sensore prezzo gas (opzionale)"
+        }
+      }
+    }
+  }
+}
