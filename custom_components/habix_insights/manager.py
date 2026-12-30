@@ -8,8 +8,9 @@ così un guasto delle fonti PUN/PSV non blocca l'analisi clima.
 
 from __future__ import annotations
 
+import asyncio
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -31,6 +32,7 @@ from .aggregates import (
     prune,
     summarize,
 )
+from .backfill import MAX_BACKFILL_DAYS, build_backfill_buckets, merge_backfill
 from .climate_module import climate_snapshot, configured_entities
 from .const import (
     CONF_CLIMATE_ZONES,
@@ -100,6 +102,7 @@ class InsightsManager:
         self.config = entry_config(entry)
         self._store: Store = Store(hass, 1, f"{DOMAIN}_{entry.entry_id}")
         self._data: dict[str, Any] = {"hourly": {}, "daily": {}}
+        self._backfill_lock = asyncio.Lock()
         self._last_sample_at = None
         self._previous_active: dict[str, bool] = {}
         self._last_energy_total: float | None = None
@@ -124,6 +127,8 @@ class InsightsManager:
                     self._data["hourly"] = stored["hourly"]
                 if isinstance(stored.get("daily"), dict):
                     self._data["daily"] = stored["daily"]
+                if isinstance(stored.get("backfill"), dict):
+                    self._data["backfill"] = stored["backfill"]
         except Exception:  # noqa: BLE001 - store corrotto non blocca il setup
             _LOGGER.exception("Archivio Habix Insights non leggibile, riparto vuoto")
         interval = timedelta(minutes=self.sample_interval_min)
@@ -135,6 +140,12 @@ class InsightsManager:
                 self.hass, entities, self._on_state_change))
         # Primo campione: fissa la base senza accumulare tempo ignoto.
         self._sample(initial=True)
+        # Recupero storico una tantum dal recorder (background, mai
+        # blocca il setup): flag persistente, rilanciabile dal servizio
+        # habix_insights.recupera_storico in modo idempotente.
+        if not (self._data.get("backfill") or {}).get("done"):
+            self.hass.async_create_background_task(
+                self.async_backfill(), "habix_insights_recupero_storico")
 
     def async_stop(self) -> None:
         for unsub in self._unsubs:
@@ -194,6 +205,121 @@ class InsightsManager:
         self._store.async_delay_save(lambda: self._data, 60)
         for listener in list(self._listeners):
             listener()
+
+
+    # ------------------------------------------------- recupero storico
+    def _backfill_boundary(self, now: datetime) -> datetime:
+        """Inizio raccolta live stimato: prima ora già nei bucket.
+
+        Il recupero riempie solo prima di questo confine, così i
+        minuti già campionati dal vivo non vengono contati due volte.
+        Senza bucket live il confine è adesso.
+        """
+        hourly = self._data.get("hourly") or {}
+        if not hourly:
+            return now
+        first_key = min(hourly)
+        try:
+            boundary = datetime.strptime(first_key, "%Y-%m-%dT%H")
+        except ValueError:
+            return now
+        return boundary.replace(tzinfo=now.tzinfo)
+
+    def _display_names(self) -> dict[str, str]:
+        snapshot = climate_snapshot(self.hass, self.config)
+        names = {}
+        for group in ("zones", "pumps"):
+            for entity in snapshot.get(group) or []:
+                if entity.get("id") and entity.get("name"):
+                    names[entity["id"]] = entity["name"]
+        return names
+
+    async def async_backfill(self) -> dict[str, Any]:
+        """Backfill Clima dal recorder, una tantum e idempotente."""
+        async with self._backfill_lock:
+            meta = self._data.get("backfill") or {}
+            if meta.get("done"):
+                return {"recuperato": False, "gia_fatto": True, **meta}
+            # Solo sorgenti Clima: zone, pompe, caldaia, meteo.
+            entities = list(dict.fromkeys(
+                list(self.config.get(CONF_CLIMATE_ZONES) or [])
+                + list(self.config.get(CONF_HEAT_PUMPS) or [])
+                + ([self.config["boiler_sensor"]]
+                   if self.config.get("boiler_sensor") else [])
+                + ([self.config["outdoor_entity"]]
+                   if self.config.get("outdoor_entity") else [])))
+            if not entities:
+                return {"recuperato": False, "motivo": "nessuna_sorgente"}
+            if "recorder" not in self.hass.config.components:
+                _LOGGER.warning(
+                    "Recupero storico Habix Insights: recorder non "
+                    "disponibile, riproverò al prossimo avvio/servizio")
+                return {"recuperato": False, "motivo": "recorder_assente"}
+            now = dt_util.now()
+            end = self._backfill_boundary(now)
+            start = end - timedelta(days=MAX_BACKFILL_DAYS)
+            try:
+                from homeassistant.components.recorder import (
+                    get_instance, history,
+                )
+                recorder = get_instance(self.hass)
+                states = await recorder.async_add_executor_job(
+                    history.get_significant_states,
+                    self.hass, dt_util.as_utc(start), dt_util.as_utc(end),
+                    entities, None, True, False, False, False,
+                )
+            except Exception:  # noqa: BLE001 - mai bloccare l'integrazione
+                _LOGGER.exception(
+                    "Recupero storico Habix Insights fallito: "
+                    "riproverò al prossimo avvio/servizio")
+                return {"recuperato": False, "motivo": "errore_recorder"}
+            # Stati recorder in ora locale per bucket coerenti col live.
+            local_states = {}
+            for entity_id, rows in (states or {}).items():
+                converted = []
+                for state in rows or []:
+                    when = getattr(state, "last_changed", None) or \
+                        getattr(state, "last_updated", None)
+                    if when is None:
+                        continue
+                    converted.append({
+                        "entity_id": entity_id,
+                        "state": state.state,
+                        "attributes": dict(state.attributes or {}),
+                        "last_changed": dt_util.as_local(when),
+                    })
+                if converted:
+                    local_states[entity_id] = converted
+            names = self._display_names()
+            built = await self.hass.async_add_executor_job(
+                build_backfill_buckets, local_states, self.config,
+                names, start, end)
+            if not built["samples"]:
+                _LOGGER.info(
+                    "Recupero storico Habix Insights: nessuno stato "
+                    "utile nel recorder per le sorgenti configurate")
+                return {"recuperato": False, "motivo": "nessun_dato"}
+            merge_backfill(self._data, built, end=end)
+            first_at = built["first_at"]
+            self._data["backfill"] = {
+                "done": True,
+                "from": first_at.isoformat() if first_at else None,
+                "to": end.isoformat(),
+                "samples": built["samples"],
+                "entities": built["entities"],
+                "completed_at": dt_util.now().isoformat(),
+            }
+            prune(self._data, now.date(), HOURLY_RETENTION_DAYS,
+                  DAILY_RETENTION_DAYS)
+            await self._store.async_save(lambda: self._data)
+            for listener in list(self._listeners):
+                listener()
+            _LOGGER.info(
+                "Recupero storico Habix Insights: %s campioni dal %s "
+                "al %s", built["samples"],
+                self._data["backfill"]["from"],
+                self._data["backfill"]["to"])
+            return {"recuperato": True, **self._data["backfill"]}
 
     # ---------------------------------------------------------- riepiloghi
     def _summary_kwargs(self) -> dict:
@@ -257,6 +383,7 @@ class InsightsManager:
             "proposals": climate_proposals(
                 summary, days_with_data=days_with_data, period_days=days),
             "sources": sources_status(self.config),
+            "backfill": self._data.get("backfill") or None,
             "limits": [
                 "Ore caldaia = ore di richiesta calore stimata, non "
                 "fiamma reale.",

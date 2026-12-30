@@ -151,6 +151,11 @@
           "description": "Spread indicizzato sopra il PUN in €/kWh (vuoto = valore nelle opzioni)"
         }
       }
+    },
+    "recupera_storico": {
+      "name": "Recupera storico clima",
+      "description": "Recupero una tantum dell'analisi clima dal recorder di Home Assistant (per quanto disponibile, max 30 giorni). Idempotente: se già fatto non fa nulla.",
+      "fields": {}
     }
   }
 }

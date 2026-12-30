@@ -46,3 +46,6 @@ costo_avvio:
           step: any
           unit_of_measurement: €/kWh
           mode: box
+
+recupera_storico:
+  fields: {}

@@ -43,18 +43,19 @@ def _clean_name(name: str) -> str:
     return cleaned[:1].upper() + cleaned[1:] if cleaned else name
 
 
-def _climate_snapshot(hass, entity_id: str, *, is_pump: bool) -> dict | None:
-    state = hass.states.get(entity_id)
-    if state is None or state.state in ("unavailable", "unknown"):
-        return {"id": entity_id, "name": entity_id, "active": None,
+def climate_from_state(entity_id: str, state: str, attrs: dict, *,
+                       is_pump: bool, name: str) -> dict:
+    """Snapshot zona/pompa da uno stato (live o storico del recorder)."""
+    if state in ("unavailable", "unknown", ""):
+        return {"id": entity_id, "name": name, "active": None,
                 "current": None, "target": None}
-    attrs = state.attributes or {}
+    attrs = attrs or {}
     current = _num(attrs.get("current_temperature"))
     target = _num(attrs.get("temperature"))
     action = attrs.get("hvac_action")
     if action:
         active = action == "heating"
-    elif state.state != "heat":
+    elif state != "heat":
         active = False
     elif is_pump:
         active = True
@@ -62,13 +63,19 @@ def _climate_snapshot(hass, entity_id: str, *, is_pump: bool) -> dict | None:
         active = current < target - 0.2
     else:
         active = None
-    return {
-        "id": entity_id,
-        "name": _display_name(hass, entity_id, attrs.get("friendly_name")),
-        "active": active,
-        "current": current,
-        "target": target,
-    }
+    return {"id": entity_id, "name": name, "active": active,
+            "current": current, "target": target}
+
+
+def _climate_snapshot(hass, entity_id: str, *, is_pump: bool) -> dict | None:
+    state = hass.states.get(entity_id)
+    if state is None:
+        return {"id": entity_id, "name": entity_id, "active": None,
+                "current": None, "target": None}
+    attrs = state.attributes or {}
+    return climate_from_state(
+        entity_id, state.state, attrs, is_pump=is_pump,
+        name=_display_name(hass, entity_id, attrs.get("friendly_name")))
 
 
 def climate_snapshot(hass, config: dict) -> dict:

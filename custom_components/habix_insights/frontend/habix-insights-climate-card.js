@@ -1,5 +1,5 @@
-/* Habix Insights - card Analisi Clima v0.2.2 */
-const HABIX_INSIGHTS_VERSION = "0.2.2";
+/* Habix Insights - card Analisi Clima v0.2.3 */
+const HABIX_INSIGHTS_VERSION = "0.2.3";
 
 class HabixInsightsClimateCard extends HTMLElement {
   constructor() {
@@ -167,6 +167,11 @@ class HabixInsightsClimateCard extends HTMLElement {
         ${this._esc(sources.optional_missing.join(", "))}. Puoi aggiungerle da
         Impostazioni → Dispositivi e servizi → Habix Insights → Configura.</div>`;
     }
+    const bf = data.backfill;
+    const fmtDay = (iso) => iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}/${String(iso).slice(0, 4)}` : "";
+    const backfillNote = bf && bf.done
+      ? `<div class="note" style="margin:0 0 12px">Storico recuperato da Home Assistant: dal ${fmtDay(bf.from)} al ${fmtDay(bf.to)}.</div>`
+      : "";
     const prev = data.previous || {};
     const pumpKwh = s.pump_kwh_measured > 0
       ? `${s.pump_kwh_measured} kWh misurati`
@@ -210,7 +215,7 @@ class HabixInsightsClimateCard extends HTMLElement {
       <div class="tip"><b>${this._esc(p.title)}</b>${this._esc(p.evidence)}<br>
       ${this._esc(p.action)}${p.saving ? `<br><span class="note">${this._esc(p.saving)}</span>` : ""}</div>`).join("");
     return `
-      <div class="tabs">${tabs}</div>${dates}${warn}${tiles}
+      <div class="tabs">${tabs}</div>${dates}${warn}${backfillNote}${tiles}
       <h3>Chi ha chiesto calore</h3>${ranking}
       ${pumpRows ? `<h3>Pompe di calore</h3>${pumpRows}` : ""}
       <h3>Timeline di oggi</h3><div class="timeline">${timeline}</div>

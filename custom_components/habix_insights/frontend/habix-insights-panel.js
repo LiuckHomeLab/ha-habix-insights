@@ -1,5 +1,5 @@
-/* Habix Insights - pannello v0.2.2 (non modificabile, stile Habix) */
-const PANEL_VERSION = "0.2.2";
+/* Habix Insights - pannello v0.2.3 (non modificabile, stile Habix) */
+const PANEL_VERSION = "0.2.3";
 const MODULES = [
   { id: "clima", label: "Clima", tag: "habix-insights-climate-card" },
   { id: "energia", label: "Energia e prezzi", tag: "habix-insights-energy-card" },
@@ -93,8 +93,8 @@ class HabixInsightsPanel extends HTMLElement {
   }
 }
 
-if (!customElements.get("habix-insights-panel-0-2-2")) {
-  customElements.define("habix-insights-panel-0-2-2", HabixInsightsPanel);
+if (!customElements.get("habix-insights-panel-0-2-3")) {
+  customElements.define("habix-insights-panel-0-2-3", HabixInsightsPanel);
 }
 if (!customElements.get("habix-insights-panel")) {
   customElements.define("habix-insights-panel", class extends HabixInsightsPanel {});

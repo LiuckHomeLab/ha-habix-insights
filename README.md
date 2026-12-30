@@ -36,6 +36,20 @@ Card Lovelace `custom:habix-insights-climate-card`:
 
 Sensori riepilogo: ore richiesta caldaia oggi e proposta principale.
 
+**Recupero storico dal recorder** (dalla 0.2.3): al primo avvio,
+in background e una tantum, Habix Insights ricostruisce i bucket
+Clima per quanto il recorder di Home Assistant mette a disposizione
+(max 30 giorni, campione ogni 5 minuti) dalle sorgenti configurate,
+solo per il periodo precedente all'inizio della raccolta live
+(niente doppi conteggi, flag persistente). La card dichiara il
+periodo recuperato; il servizio `habix_insights.recupera_storico`
+rilancia il recupero in modo idempotente. Limiti reali: la
+profondità dipende da `purge_keep_days` del recorder (default HA
+circa 10 giorni); attributi storici mancanti, stati
+unavailable/unknown e buchi lunghi restano ignoti senza dati
+inventati; potenza/energia storica delle pompe non è recuperata
+(resta la stima da potenza tipica).
+
 ## Modulo Energia/Prezzi
 
 Andamento mensile di **PUN** (luce) e **PSV** (gas), per confrontare

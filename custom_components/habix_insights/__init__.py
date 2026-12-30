@@ -40,6 +40,7 @@ PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
 # Servizio costo avvio del modulo Energia (parità con
 # indici_energia.costo_avvio, dominio distinto per la convivenza).
 SERVICE_COSTO_AVVIO = "costo_avvio"
+SERVICE_RECUPERA_STORICO = "recupera_storico"
 SERVICE_COSTO_AVVIO_SCHEMA = vol.Schema({
     vol.Optional("potenza_w"): vol.All(vol.Coerce(float), vol.Range(min=1)),
     vol.Optional("durata_minuti"): vol.All(
@@ -118,6 +119,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             DOMAIN, SERVICE_COSTO_AVVIO, _costo_avvio,
             schema=SERVICE_COSTO_AVVIO_SCHEMA,
             supports_response=SupportsResponse.ONLY,
+        )
+    if not hass.services.has_service(DOMAIN, SERVICE_RECUPERA_STORICO):
+        async def _recupera_storico(call: ServiceCall) -> dict:
+            managers = list(hass.data.get(DOMAIN, {}).values())
+            if not managers:
+                return {"recuperato": False,
+                        "motivo": "integrazione_non_configurata"}
+            return await managers[0].async_backfill()
+
+        hass.services.async_register(
+            DOMAIN, SERVICE_RECUPERA_STORICO, _recupera_storico,
+            schema=vol.Schema({}),
+            supports_response=SupportsResponse.OPTIONAL,
         )
     entry.async_create_background_task(
         hass, _async_energy_first_refresh(manager.energy),

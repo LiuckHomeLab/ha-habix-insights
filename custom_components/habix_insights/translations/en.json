@@ -151,6 +151,11 @@
           "description": "Indexed spread over PUN in €/kWh (empty = option value)"
         }
       }
+    },
+    "recupera_storico": {
+      "name": "Recover climate history",
+      "description": "One-time backfill of climate analysis from the Home Assistant recorder (as far back as available, max 30 days). Idempotent: if already done it does nothing.",
+      "fields": {}
     }
   }
 }
