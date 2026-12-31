@@ -1,6 +1,6 @@
-/* Habix Insights - pannello v0.2.9 (non modificabile, stile Habix) */
+/* Habix Insights - pannello v0.3.0 (non modificabile, stile Habix) */
 (() => {
-const PANEL_VERSION = "0.2.9";
+const PANEL_VERSION = "0.3.0";
 const MODULES = [
   { id: "clima", label: "Clima", tag: "habix-insights-climate-card",
     url: "/habix_insights/habix-insights-climate-card.js" },
@@ -75,17 +75,19 @@ class HabixInsightsPanel extends HTMLElement {
     const content = this.shadowRoot.querySelector("#content");
     try {
       if (!customElements.get(mod.tag)) {
-        try {
-          await import(`${mod.url}?v=${PANEL_VERSION}`);
-        } catch (importErr) {
-          await new Promise((resolve, reject) => {
+        // Solo script classico: l'import dinamico dentro il pannello
+        // resta appeso senza risolversi né fallire (verificato 31/12).
+        await Promise.race([
+          new Promise((resolve, reject) => {
             const script = document.createElement("script");
             script.src = `${mod.url}?v=${PANEL_VERSION}`;
             script.onload = resolve;
             script.onerror = reject;
             document.head.appendChild(script);
-          });
-        }
+          }),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("timeout")), 10000)),
+        ]);
       }
       await Promise.race([
         customElements.whenDefined(mod.tag),
