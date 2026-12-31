@@ -1,6 +1,6 @@
-/* Habix Insights - card Analisi Clima v0.3.10 */
+/* Habix Insights - card Analisi Clima v0.3.11 */
 (() => {
-const HABIX_INSIGHTS_VERSION = "0.3.10";
+const HABIX_INSIGHTS_VERSION = "0.3.11";
 
 class HabixInsightsClimateCard extends HTMLElement {
   constructor() {
@@ -181,13 +181,13 @@ class HabixInsightsClimateCard extends HTMLElement {
       <div class="grid">
         <div class="tile"><div class="label">Richiesta caldaia</div>
           <div class="value">${this._fmtHours(s.boiler_hours)}</div>
-          <div class="note">periodo precedente ${this._fmtHours(prev.boiler_hours)} · ${s.boiler_cycles} cicli</div></div>
+          <div class="note">periodo precedente ${this._fmtHours(prev.boiler_hours)} · ${s.boiler_cycles} ${s.boiler_cycles === 1 ? "ciclo" : "cicli"}</div></div>
         <div class="tile"><div class="label">Pompe di calore</div>
           <div class="value">${this._fmtHours((s.pump_minutes || 0) / 60)}</div>
           <div class="note">${pumpKwh}${s.pump_cost_estimated != null ? ` · ≈ € ${s.pump_cost_estimated}` : ""}</div></div>
         <div class="tile"><div class="label">Temperatura esterna</div>
-          <div class="value">${s.outdoor_avg != null ? `${s.outdoor_avg} °C` : "—"}</div>
-          <div class="note">${s.outdoor_min != null ? `min ${s.outdoor_min} · max ${s.outdoor_max} °C` : "meteo non configurato"}</div></div>
+          <div class="value">${s.outdoor_avg != null ? `${Number(s.outdoor_avg).toFixed(1).replace(".", ",")} °C` : "—"}</div>
+          <div class="note">${s.outdoor_min != null ? `min ${Number(s.outdoor_min).toFixed(1).replace(".", ",")} · max ${Number(s.outdoor_max).toFixed(1).replace(".", ",")} °C` : "meteo non configurato"}</div></div>
         <div class="tile"><div class="label">Sovrapposizione</div>
           <div class="value">${this._fmtHours((s.overlap_minutes || 0) / 60)}</div>
           <div class="note">pompa e caldaia insieme</div></div>
@@ -195,13 +195,13 @@ class HabixInsightsClimateCard extends HTMLElement {
     const maxZone = Math.max(1, ...(s.zones || []).map((z) => z.active_minutes));
     const ranking = (s.zones || []).map((z) => `
       <div class="row"><span class="name">${this._esc(z.name)}</span>
-        <b>${this._fmtHours(z.active_hours)}</b><span class="note">${z.share_pct}%</span>
+        <b>${this._fmtHours(z.active_hours)}</b>
         <div class="bar"><div class="fill" style="width:${Math.round(100 * z.active_minutes / maxZone)}%"></div></div></div>`).join("")
       || `<div class="note">Nessuna zona configurata o nessun dato nel periodo.</div>`;
     const maxPump = Math.max(1, ...(s.pumps || []).map((p) => p.active_minutes));
     const pumpRows = (s.pumps || []).map((p) => `
       <div class="row"><span class="name">${this._esc(p.name)}</span>
-        <b>${this._fmtHours(p.active_hours)}</b><span class="note">${p.cycles} cicli</span>
+        <b>${this._fmtHours(p.active_hours)}</b><span class="note">${p.cycles} ${p.cycles === 1 ? "ciclo" : "cicli"}</span>
         <div class="bar"><div class="fill blue" style="width:${Math.round(100 * p.active_minutes / maxPump)}%"></div></div></div>`).join("");
     const timeline = (data.hourly_today || []).map((h) => {
       const cls = h.boiler_minutes > 0 && h.pump_minutes > 0 ? "both"
@@ -209,9 +209,9 @@ class HabixInsightsClimateCard extends HTMLElement {
       return `<div class="hour ${cls}" title="${h.label} caldaia ${Math.round(h.boiler_minutes)} min, pompe ${Math.round(h.pump_minutes)} min"></div>`;
     }).join("");
     const dailyRows = (data.daily || []).filter((d) => d.has_data).slice(-31).map((d) => `
-      <tr><td>${this._esc(d.date)}</td><td>${this._fmtHours(d.boiler_hours)}</td>
+      <tr><td>${this._esc(String(d.date).replace(/(\d{4})-(\d{2})-(\d{2})/, "$3/$2/$1"))}</td><td>${this._fmtHours(d.boiler_hours)}</td>
       <td>${this._fmtHours((d.pump_minutes || 0) / 60)}</td>
-      <td>${d.outdoor_avg != null ? `${d.outdoor_avg} °C` : "—"}</td></tr>`).join("");
+      <td>${d.outdoor_avg != null ? `${Number(d.outdoor_avg).toFixed(1).replace(".", ",")} °C` : "—"}</td></tr>`).join("");
     const proposals = (data.proposals || []).map((p) => `
       <div class="tip"><b>${this._esc(p.title)}</b>${this._esc(p.evidence)}<br>
       ${this._esc(p.action)}${p.saving ? `<br><span class="note">${this._esc(p.saving)}</span>` : ""}</div>`).join("");

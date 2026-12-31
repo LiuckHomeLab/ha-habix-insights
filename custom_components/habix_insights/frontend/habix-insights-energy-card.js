@@ -1,4 +1,4 @@
-/* Habix Insights - card Energia/Prezzi v0.3.10 */
+/* Habix Insights - card Energia/Prezzi v0.3.11 */
 // custom:habix-insights-energy-card (+ -luce-card / -gas-card) e alias
 // di compatibilità custom:indici-energia-card, -luce-card, -gas-card
 // (migrati da Indici Energia): ogni tag è registrato solo se non già
@@ -6,13 +6,15 @@
 // registrazione doppia rompe la sessione frontend, in qualsiasi
 // ordine i due script vengano caricati.
 (() => {
-const VERSION = "0.3.10";
+const VERSION = "0.3.11";
 const MESI = ["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
 const MESI_L = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = (v, d = 3) => v == null || isNaN(v) ? "—" : Number(v).toFixed(d).replace(".", ",");
 const eur = v => v == null || isNaN(v) ? "—" : `${fmt(v, 2)} €`;
 const pad2 = n => String(n).padStart(2, "0");
+const dataIt = v => { const m = String(v ?? "").match(/(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(v ?? ""); };
+const dateItInTesto = v => String(v ?? "").replace(/(\d{4})-(\d{2})-(\d{2})/g, "$3/$2/$1").replace("..", "–");
 const hhmm = iso => iso ? String(iso).slice(11, 16) : "—";
 const meseNome = key => key ? `${MESI_L[parseInt(String(key).slice(5, 7), 10) - 1]} ${String(key).slice(0, 4)}` : "";
 const giornoPrefisso = (iso, refIso) => {
@@ -169,7 +171,7 @@ class HabixInsightsEnergyCommodityCard extends HTMLElement {
       ? "Fissa da valutare" : "Indicizzata da valutare";
     return `<div class="kpis">
       ${kpi(`${k.index} ${last.mese ? MESI[parseInt(last.mese.slice(5), 10) - 1] : ""}${last.parziale || last.stima ? "*" : ""}`,
-        fmt(last[k.key]), `${k.unit}${a.previsione_chiusura ? ` · chiusura stimata ${fmt(a.previsione_chiusura.valore_kwh_stimato)}` : last.stima ? " · stima" : ""}`)}
+        fmt(last[k.key]), `${k.unit}${a.previsione_chiusura && Math.abs(a.previsione_chiusura.valore_kwh_stimato - last[k.key]) > 0.0005 ? ` · chiusura stimata ${fmt(a.previsione_chiusura.valore_kwh_stimato)}` : last.stima ? " · stima" : ""}`)}
       ${kpi(curLabel, cf && cf.prezzo_attuale != null ? fmt(cf.prezzo_attuale) : "—",
         cf && cf.quota_attuale != null ? `${k.unit} + ${fmt(cf.quota_attuale, 2)} €/mese` : k.unit, "green")}
       ${kpi(altLabel, cf && cf.prezzo_alternativa != null ? fmt(cf.prezzo_alternativa) : "—",
@@ -369,9 +371,9 @@ class HabixInsightsEnergyCommodityCard extends HTMLElement {
     const giorni = (c.ultimi_giorni || []).map(g =>
       `<span class="chip">${esc(String(g.data).slice(8, 10))}/${esc(String(g.data).slice(5, 7))} <b>${fmt(g.kwh, 1)} kWh</b></span>`).join("");
     return `<div class="sec"><h2>Consumo reale</h2>
-      <div class="muted">Ultimo giorno registrato ${esc(c.ultimo_giorno)}: <b>${fmt(c.ultimo_kwh, 2)} kWh</b> · media ${fmt(c.media_giornaliera_30g_kwh, 2)} kWh/giorno (${esc(c.base_dati)})</div>
+      <div class="muted">Ultimo giorno registrato ${esc(dataIt(c.ultimo_giorno))}: <b>${fmt(c.ultimo_kwh, 2)} kWh</b> · media ${fmt(c.media_giornaliera_30g_kwh, 2)} kWh/giorno · ${esc(dateItInTesto(c.base_dati))}</div>
       <div class="chips">${giorni}</div>
-      <div class="muted" style="margin-top:8px">Mese ${esc(c.mese_riferimento)}: ${fmt(c.mese_kwh_registrati, 1)} kWh in ${c.mese_giorni_registrati}/${c.mese_giorni_totali} giorni${c.costo_mese_registrato_eur != null ? ` · costo stimato ${eur(c.costo_mese_registrato_eur)}` : ""} · mese stimato ${fmt(c.consumo_mensile_stimato_kwh, 0)} kWh${c.costo_mensile_stimato_eur != null ? ` (${eur(c.costo_mensile_stimato_eur)})` : ""} · anno stimato ${fmt(c.consumo_annuale_stimato_kwh, 0)} kWh. Dato del fornitore, può arrivare retrodatato: conta la data del periodo.</div></div>`;
+      <div class="muted" style="margin-top:8px">Mese ${esc(c.mese_riferimento ? meseNome(c.mese_riferimento) : "")}: ${fmt(c.mese_kwh_registrati, 1)} kWh in ${c.mese_giorni_registrati}/${c.mese_giorni_totali} giorni${c.costo_mese_registrato_eur != null ? ` · costo stimato ${eur(c.costo_mese_registrato_eur)}` : ""} · mese stimato ${fmt(c.consumo_mensile_stimato_kwh, 0)} kWh${c.costo_mensile_stimato_eur != null ? ` (${eur(c.costo_mensile_stimato_eur)})` : ""} · anno stimato ${fmt(c.consumo_annuale_stimato_kwh, 0)} kWh. Dato del fornitore, può arrivare retrodatato: conta la data del periodo.</div></div>`;
   }
 
   _content() {
@@ -394,13 +396,13 @@ class HabixInsightsEnergyCommodityCard extends HTMLElement {
     const tipo = cf && cf.tipo_attuale
       ? `tariffa attuale ${cf.tipo_attuale}` : "tariffa da configurare";
     const tabs = this._kind === "luce" && this._config.mostra_orario !== false
-      ? `<div class="tabs"><button data-tab="mese" class="${this._tab === "mese" ? "on" : ""}">Mese</button>
+      ? `<div class="ie-tabs"><button data-tab="mese" class="${this._tab === "mese" ? "on" : ""}">Mese</button>
          <button data-tab="orario" class="${this._tab === "orario" ? "on" : ""}">🕐 Orario</button></div>` : "";
     const mese = `${this._verdict(a, cf)}${this._kpis(a, cf)}${this._consumoReale()}${this._comparison(cf)}
       ${this._chart(a, cf)}${this._history(cf)}${this._proposals(a, cf)}${this._scadenze(a)}`;
     return `<div class="head"><div><div class="title">${k.icon} ${esc(this._config.title || k.title)}</div>
       <div class="sub">Modulo Energia/Prezzi · ${esc(tipo)}</div></div>
-      <div class="upd">● aggiornato<br>${esc(a.aggiornato || "")}</div></div>
+      <div class="upd">● aggiornato<br>${esc(dataIt(a.aggiornato || ""))}</div></div>
       ${tabs}${this._tab === "orario" && this._kind === "luce" ? this._orarioSection() : mese}
       <div class="src">Fonti: ${this._kind === "luce" ? "GME (PUN mensile/orario)" : "ARERA CMEM,m (PSV mesi chiusi), mese corrente stimato"} · proposte Open Data Portale Offerte · oneri e imposte esclusi.</div>`;
   }
@@ -512,11 +514,11 @@ const IE_CSS = `
   .verdict.warn .vk{color:var(--warning-color,#fbbf24)}
   .vbig{font-size:25px;font-weight:850;margin:5px 0}
   .verdict p{margin:0;color:var(--secondary-text-color,#a8adb3);line-height:1.45;font-size:14px}
-  .tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--secondary-background-color);
+  .ie-tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--secondary-background-color);
     border-radius:999px;padding:4px;margin:16px 0 4px}
-  .tabs button{border:0;background:transparent;color:var(--secondary-text-color);
+  .ie-tabs button{border:0;background:transparent;color:var(--secondary-text-color);
     padding:9px;border-radius:999px;font-weight:700;cursor:pointer;font-size:14px}
-  .tabs button.on{background:var(--primary-text-color,#f5f5f5);color:var(--card-background-color,#111)}
+  .ie-tabs button.on{background:var(--primary-text-color,#f5f5f5);color:var(--card-background-color,#111)}
   .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
   .kpi{background:var(--secondary-background-color);border-radius:18px;padding:14px;min-width:0}
   .kpi label{color:var(--secondary-text-color);font-size:12px}
