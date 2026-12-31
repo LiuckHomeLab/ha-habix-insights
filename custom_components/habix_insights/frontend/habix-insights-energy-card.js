@@ -1,4 +1,4 @@
-/* Habix Insights - card Energia/Prezzi v0.3.9 */
+/* Habix Insights - card Energia/Prezzi v0.3.10 */
 // custom:habix-insights-energy-card (+ -luce-card / -gas-card) e alias
 // di compatibilità custom:indici-energia-card, -luce-card, -gas-card
 // (migrati da Indici Energia): ogni tag è registrato solo se non già
@@ -6,7 +6,7 @@
 // registrazione doppia rompe la sessione frontend, in qualsiasi
 // ordine i due script vengano caricati.
 (() => {
-const VERSION = "0.3.9";
+const VERSION = "0.3.10";
 const MESI = ["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
 const MESI_L = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -446,8 +446,8 @@ class IndiciEnergiaGasCard extends HabixInsightsEnergyCommodityCard {
 class HabixInsightsEnergyCombinedCard extends HTMLElement {
   setConfig(config) {
     this._config = { mostra_orario: true, ...config };
-    this._luce = new HabixInsightsEnergyCommodityCard("luce");
-    this._gas = new HabixInsightsEnergyCommodityCard("gas");
+    this._luce = document.createElement("habix-insights-energy-luce-card");
+    this._gas = document.createElement("habix-insights-energy-gas-card");
     this._luce.setConfig(config || {});
     this._gas.setConfig(config || {});
     const refresh = () => { if (this._hass) this._renderCombined(); };
