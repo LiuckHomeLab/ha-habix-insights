@@ -107,3 +107,35 @@ def test_nessun_fornitore_hardcoded_nel_codice():
             text = path.read_text(encoding="utf-8").lower()
             for word in forbidden:
                 assert word not in text, f"{word} in {path.name}"
+
+
+def test_gas_smc_periodo_dedup_correzione_e_riepilogo():
+    rec = parse_daily_state(
+        "sensor.gas_giorno", "4,2",
+        {"unit_of_measurement": "Smc",
+         "period_start": "2026-12-29T00:00:00+01:00",
+         "period_end": "2026-12-30T00:00:00+01:00"},
+        "2026-12-31T07:00:00+01:00", kind="gas")
+    assert rec["data"] == "2026-12-29" and rec["smc"] == 4.2
+    assert parse_daily_state(
+        "sensor.gas_giorno", "4", {"unit_of_measurement": "kWh"},
+        "2026-12-31T07:00:00+01:00", kind="gas") is None
+    records = []
+    for i in range(10):
+        day = dt.date(2026, 12, 20) + dt.timedelta(days=i)
+        records.append(parse_daily_state(
+            "sensor.gas_giorno", "5",
+            {"unit_of_measurement": "m³",
+             "period_start": f"{day.isoformat()}T00:00:00+01:00",
+             "period_end": f"{(day + dt.timedelta(days=1)).isoformat()}"
+                           "T00:00:00+01:00"},
+            "2026-12-31T07:00:00+01:00", kind="gas"))
+    store, _ = merge_daily_records({}, records + records)
+    summary = daily_summary(store, dt.date(2026, 12, 31),
+                            price_eur_kwh=0.8, fee_eur_month=5,
+                            entity_id="sensor.gas_giorno", kind="gas")
+    assert summary["giorni_registrati"] == 10
+    assert summary["ultimo_smc"] == 5
+    assert summary["consumo_mensile_stimato_smc"] == 155.0
+    assert summary["consumo_annuale_stimato_smc"] == 1825.0
+    assert summary["unita"] == "Smc"

@@ -18,7 +18,7 @@ def test_versioni_allineate():
                       (PKG / "const.py").read_text()).group(1)
     card = re.search(r'const VERSION = "([^"]+)"', CARD).group(1)
     climate = re.search(r'VERSION = "([^"]+)"', CLIMATE_CARD).group(1)
-    assert manifest["version"] == const == card == climate == "0.3.12"
+    assert manifest["version"] == const == card == climate == "0.3.13"
     assert (ROOT / f"RELEASE-{manifest['version']}.md").exists()
     init = (PKG / "__init__.py").read_text()
     # Niente JS globale (0.2.8): le card le carica solo il pannello.

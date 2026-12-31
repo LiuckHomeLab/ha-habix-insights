@@ -105,6 +105,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     manager.energy = EnergyCoordinator(hass, entry)
     manager.energy.daily_consumption_provider = \
         manager.daily_consumption_summary
+    manager.energy.daily_gas_consumption_provider = \
+        manager.daily_gas_consumption_summary
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = manager
     await manager.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

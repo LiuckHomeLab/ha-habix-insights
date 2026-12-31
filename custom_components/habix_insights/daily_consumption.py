@@ -1,8 +1,8 @@
-"""Consumo elettrico giornaliero generico (qualsiasi fornitore).
+"""Consumo giornaliero generico luce/gas (qualsiasi fornitore).
 
 Logica pura: nessuna dipendenza da Home Assistant né da un fornitore
 specifico. La sorgente è un'entità sensor configurata dall'utente il
-cui stato è il consumo di un giorno in kWh, pubblicato anche con
+cui stato è il consumo di un giorno (kWh luce, Smc gas), anche
 ritardo (retrodatato). Se gli attributi ``period_start`` /
 ``period_end`` sono presenti, la data vera del consumo è l'inizio del
 periodo; altrimenti si assume il giorno precedente all'aggiornamento
@@ -16,6 +16,9 @@ import datetime as dt
 from typing import Any
 
 MAX_DAILY_KWH = 1000.0
+MAX_DAILY_SMC = 500.0
+UNITS = {"luce": ("kWh", "kwh", MAX_DAILY_KWH),
+         "gas": ("Smc", "smc", MAX_DAILY_SMC)}
 RETENTION_DAYS = 400
 
 
@@ -39,19 +42,24 @@ def _parse_dt(value: Any) -> dt.datetime | None:
 
 def parse_daily_state(entity_id: str, state: Any,
                       attributes: dict | None,
-                      updated_at: Any) -> dict | None:
-    """Record giornaliero da uno stato, o None se non interpretabile."""
+                      updated_at: Any, kind: str = "luce") -> dict | None:
+    """Record giornaliero da uno stato, o None se non interpretabile.
+
+    kind "luce": kWh; kind "gas": Smc (accetta anche m³/m3).
+    """
     if not entity_id or state in (None, "", "unknown", "unavailable"):
         return None
     attrs = attributes or {}
+    expected_unit, value_key, max_value = UNITS.get(kind, UNITS["luce"])
     unit = attrs.get("unit_of_measurement")
-    if unit is not None and unit != "kWh":
+    accepted = {expected_unit} | ({"m³", "m3"} if kind == "gas" else set())
+    if unit is not None and unit not in accepted:
         return None
     try:
-        kwh = float(str(state).replace(",", "."))
+        value = float(str(state).replace(",", "."))
     except (TypeError, ValueError):
         return None
-    if not 0 <= kwh <= MAX_DAILY_KWH:
+    if not 0 <= value <= max_value:
         return None
     start = _parse_dt(attrs.get("period_start"))
     end = _parse_dt(attrs.get("period_end"))
@@ -69,12 +77,21 @@ def parse_daily_state(entity_id: str, state: Any,
         basis = "giorno_precedente"
     return {
         "data": day.isoformat(),
-        "kwh": round(kwh, 3),
+        value_key: round(value, 3),
+        "valore": round(value, 3),
+        "unita": expected_unit,
         "entita": entity_id,
         "base_data": basis,
         "periodo_inizio": start.isoformat() if start else None,
         "periodo_fine": end.isoformat() if end else None,
     }
+
+
+def _record_value(record: dict):
+    for key in ("kwh", "smc", "valore"):
+        if record.get(key) is not None:
+            return record[key]
+    return None
 
 
 def merge_daily_records(store: dict | None,
@@ -95,7 +112,7 @@ def merge_daily_records(store: dict | None,
         previous = day_items.get(record["entita"])
         if previous is None:
             stats["nuovi"] += 1
-        elif previous.get("kwh") != record.get("kwh"):
+        elif _record_value(previous) != _record_value(record):
             stats["aggiornati"] += 1
         else:
             stats["invariati"] += 1
@@ -120,19 +137,21 @@ def _day_value(items: dict) -> float | None:
         return None
     records.sort(key=lambda r: (r.get("base_data") != "periodo",
                                 r.get("entita") or ""))
-    return records[0].get("kwh")
+    return _record_value(records[0])
 
 
 def daily_summary(store: dict | None, today: dt.date, *,
                   price_eur_kwh: float | None = None,
                   fee_eur_month: float | None = None,
-                  entity_id: str | None = None) -> dict:
+                  entity_id: str | None = None,
+                  kind: str = "luce") -> dict:
     """Riepilogo consumo reale: ultimi giorni, mese, medie, costi stimati."""
     days = []
     for day in sorted(store or {}):
         value = _day_value((store or {})[day])
         if value is not None:
-            days.append({"data": day, "kwh": value})
+            days.append({"data": day, "kwh": value, "smc": value,
+                         "valore": value})
     if not days:
         return {"disponibile": False, "entita": entity_id,
                 "motivo": "nessun_dato" if entity_id else "non_configurata"}
@@ -169,6 +188,17 @@ def daily_summary(store: dict | None, today: dt.date, *,
         "base_dati": (f"media ultimi {len(last30)} giorni registrati "
                       f"({last30[0]['data']}..{last30[-1]['data']})"),
     }
+    # Alias generici/gas: stessi numeri, chiavi con unità corretta.
+    unit = UNITS.get(kind, UNITS["luce"])[1]
+    summary[f"ultimo_{unit}"] = summary["ultimo_kwh"]
+    summary[f"media_giornaliera_30g_{unit}"] = \
+        summary["media_giornaliera_30g_kwh"]
+    summary[f"mese_{unit}_registrati"] = summary["mese_kwh_registrati"]
+    summary[f"consumo_mensile_stimato_{unit}"] = \
+        summary["consumo_mensile_stimato_kwh"]
+    summary[f"consumo_annuale_stimato_{unit}"] = \
+        summary["consumo_annuale_stimato_kwh"]
+    summary["unita"] = UNITS.get(kind, UNITS["luce"])[0]
     if price_eur_kwh is not None:
         fee = fee_eur_month or 0.0
         summary["costo_mese_registrato_eur"] = round(
@@ -177,4 +207,5 @@ def daily_summary(store: dict | None, today: dt.date, *,
         summary["costo_mensile_stimato_eur"] = round(
             monthly_estimate * price_eur_kwh + fee, 2)
         summary["prezzo_usato_eur_kwh"] = price_eur_kwh
+        summary[f"prezzo_usato_eur_{unit}"] = price_eur_kwh
     return summary
