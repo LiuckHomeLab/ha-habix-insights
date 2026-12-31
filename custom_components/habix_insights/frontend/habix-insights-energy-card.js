@@ -1,4 +1,4 @@
-/* Habix Insights - card Energia/Prezzi v0.3.11 */
+/* Habix Insights - card Energia/Prezzi v0.3.12 */
 // custom:habix-insights-energy-card (+ -luce-card / -gas-card) e alias
 // di compatibilità custom:indici-energia-card, -luce-card, -gas-card
 // (migrati da Indici Energia): ogni tag è registrato solo se non già
@@ -6,12 +6,13 @@
 // registrazione doppia rompe la sessione frontend, in qualsiasi
 // ordine i due script vengano caricati.
 (() => {
-const VERSION = "0.3.11";
+const VERSION = "0.3.12";
 const MESI = ["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
 const MESI_L = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = (v, d = 3) => v == null || isNaN(v) ? "—" : Number(v).toFixed(d).replace(".", ",");
 const eur = v => v == null || isNaN(v) ? "—" : `${fmt(v, 2)} €`;
+const eur0 = v => v == null || isNaN(v) ? "—" : `${fmt(Math.round(v), 0)} €`;
 const pad2 = n => String(n).padStart(2, "0");
 const dataIt = v => { const m = String(v ?? "").match(/(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(v ?? ""); };
 const dateItInTesto = v => String(v ?? "").replace(/(\d{4})-(\d{2})-(\d{2})/g, "$3/$2/$1").replace("..", "–");
@@ -376,6 +377,169 @@ class HabixInsightsEnergyCommodityCard extends HTMLElement {
       <div class="muted" style="margin-top:8px">Mese ${esc(c.mese_riferimento ? meseNome(c.mese_riferimento) : "")}: ${fmt(c.mese_kwh_registrati, 1)} kWh in ${c.mese_giorni_registrati}/${c.mese_giorni_totali} giorni${c.costo_mese_registrato_eur != null ? ` · costo stimato ${eur(c.costo_mese_registrato_eur)}` : ""} · mese stimato ${fmt(c.consumo_mensile_stimato_kwh, 0)} kWh${c.costo_mensile_stimato_eur != null ? ` (${eur(c.costo_mensile_stimato_eur)})` : ""} · anno stimato ${fmt(c.consumo_annuale_stimato_kwh, 0)} kWh. Dato del fornitore, può arrivare retrodatato: conta la data del periodo.</div></div>`;
   }
 
+
+  _proposteData(a, cf) { return a.proposte || (cf && cf.proposte) || {}; }
+  _bestOffer(a, cf) {
+    const p = this._proposteData(a, cf);
+    return p && Array.isArray(p.proposte) && p.proposte.length ? p.proposte[0] : null;
+  }
+
+  _answer(a, cf) {
+    const kindLabel = this._kind === "luce" ? "luce" : "gas";
+    const p = this._proposteData(a, cf);
+    const best = this._bestOffer(a, cf);
+    const bestSavingYear = best && best.risparmio_annuo_eur != null
+      ? Number(best.risparmio_annuo_eur) : null;
+    const bestSavingMonth = bestSavingYear != null ? bestSavingYear / 12 : null;
+    let title, lead, warn = false;
+    if (cf && cf.disponibile !== false && cf.conviene_valutare_cambio) {
+      warn = true;
+      title = `Valuta di cambiare ${kindLabel}`;
+      lead = cf.risparmio_cambio_mese_eur != null
+        ? `A ${esc(meseNome(cf.mese_indice))} con l'alternativa avresti risparmiato circa <b>${eur0(Math.abs(cf.risparmio_cambio_mese_eur))} in un mese</b>.`
+        : `L'alternativa risulta più conveniente della tua offerta attuale.`;
+    } else if (cf && cf.disponibile !== false) {
+      title = this._kind === "luce" ? "Tieni la tua offerta luce" : "Tieni anche il gas, per ora";
+      const parts = [];
+      if (cf.risparmio_cambio_mese_eur != null)
+        parts.push(`A ${esc(meseNome(cf.mese_indice))} hai pagato circa <b>${eur0(Math.abs(cf.risparmio_cambio_mese_eur))} in meno</b> rispetto all'alternativa confrontata.`);
+      if (bestSavingMonth != null && bestSavingMonth > 0)
+        parts.push(`Anche la migliore alternativa trovata ti farebbe risparmiare solo <b>${eur0(bestSavingMonth)} al mese</b>: non vale il cambio, per ora.`);
+      else if (best)
+        parts.push(`Nessuna alternativa trovata costa meno della tua offerta.`);
+      lead = parts.join(" ") || "La tua offerta resta la più conveniente tra quelle confrontate.";
+    } else if (bestSavingMonth != null && bestSavingMonth > 0) {
+      title = `Valuta di cambiare ${kindLabel}`; warn = true;
+      lead = `La migliore alternativa ti farebbe risparmiare circa <b>${eur0(bestSavingMonth)} al mese</b>.`;
+    } else {
+      title = `La tua offerta ${kindLabel}`;
+      lead = esc(MOTIVI[cf && cf.motivo] || "Confronto da completare nelle opzioni.");
+      warn = true;
+    }
+    const pills = [];
+    if (a.scadenza && a.scadenza.scadenza)
+      pills.push(`La tua offerta scade il <b>${esc(dataIt(a.scadenza.scadenza))}</b>`);
+    const penale = p && p.penale_recesso_attuale_eur != null
+      ? Number(p.penale_recesso_attuale_eur)
+      : (cf && cf.penale_recesso_attuale_eur != null ? Number(cf.penale_recesso_attuale_eur) : null);
+    if (penale === 0) pills.push("Nessuna penale se cambi");
+    else if (penale > 0) pills.push(`Penale se cambi: <b>${eur0(penale)}</b>`);
+    if (cf && cf.consumo_mese != null)
+      pills.push(`Consumo usato: <b>${fmt(cf.consumo_mese, 0)} ${KIND[this._kind].consUnit}/mese</b>`);
+    pills.push("Ti avviso se conviene davvero");
+    return `<div class="ie-answer${warn ? " warn" : ""}">
+      <div class="vk">${warn ? "◐" : "✓"} LA RISPOSTA</div>
+      <div class="ie-big">${esc(title)}</div>
+      <div class="ie-lead">${lead}</div>
+      <div class="ie-pills">${pills.map(x => `<span class="ie-pill">${x}</span>`).join("")}</div>
+    </div>`;
+  }
+
+  _consumptionSimple(a, cf) {
+    const k = KIND[this._kind];
+    const num = (label, value, small) => `<div class="ie-num"><label>${esc(label)}</label><b>${value}</b>${small ? `<small>${small}</small>` : ""}</div>`;
+    if (this._kind === "luce" && this._report && this._report.consumo_reale
+        && this._report.consumo_reale.disponibile) {
+      const c = this._report.consumo_reale;
+      const price = cf && cf.prezzo_attuale != null ? Number(cf.prezzo_attuale) : null;
+      const lastCost = price != null && c.ultimo_kwh != null ? c.ultimo_kwh * price : null;
+      const yearCost = c.costo_mensile_stimato_eur != null ? c.costo_mensile_stimato_eur * 12 : null;
+      const days = (c.ultimi_giorni || []).slice(-7).map(g =>
+        `<span class="ie-day">${esc(String(g.data).slice(8, 10))}/${esc(String(g.data).slice(5, 7))} <b>${fmt(g.kwh, 1)}</b></span>`).join("");
+      return `<div class="sec ie-box"><h2>Quanto consumi</h2>
+        <div class="muted">Consumi reali del fornitore, aggiornati al ${esc(dataIt(c.ultimo_giorno))}.</div>
+        <div class="ie-numrow">
+          ${num(`Ultimo giorno · ${String(c.ultimo_giorno || "").slice(8, 10)}/${String(c.ultimo_giorno || "").slice(5, 7)}`, `${fmt(c.ultimo_kwh, 1)} kWh`, lastCost != null ? `circa ${eur(lastCost)} di energia` : "")}
+          ${num("Media al giorno", `${fmt(c.media_giornaliera_30g_kwh, 1)} kWh`, esc(dateItInTesto(c.base_dati || "")))}
+          ${num(`${c.mese_riferimento ? meseNome(c.mese_riferimento) : "Mese"} finora`, `${fmt(c.mese_kwh_registrati, 0)} kWh`, `${c.mese_giorni_registrati}/${c.mese_giorni_totali} giorni${c.costo_mese_registrato_eur != null ? ` · circa ${eur0(c.costo_mese_registrato_eur)}` : ""}`)}
+          ${num("Stima anno", `${fmt(c.consumo_annuale_stimato_kwh, 0)} kWh`, yearCost != null ? `circa ${eur0(yearCost)} di energia` : "")}
+        </div>${days ? `<div class="ie-days">${days}</div>` : ""}</div>`;
+    }
+    const p = this._proposteData(a, cf);
+    const month = cf && cf.consumo_mese != null ? cf.consumo_mese
+      : (p.consumo_annuo != null ? p.consumo_annuo / 12 : null);
+    const year = p.consumo_annuo != null ? p.consumo_annuo
+      : (month != null ? month * 12 : null);
+    const monthCost = cf && cf.costo_mese_attuale_eur != null ? cf.costo_mese_attuale_eur
+      : (p.costo_annuo_attuale_eur != null ? p.costo_annuo_attuale_eur / 12 : null);
+    const yearCost = p.costo_annuo_attuale_eur != null ? p.costo_annuo_attuale_eur
+      : (monthCost != null ? monthCost * 12 : null);
+    if (month == null && year == null) return "";
+    return `<div class="sec ie-box"><h2>Quanto consumi</h2>
+      <div class="muted">${this._kind === "gas" ? "Per il gas non c'è ancora un consumo giornaliero reale collegato: uso quello dichiarato." : "Consumo dichiarato nelle opzioni."}</div>
+      <div class="ie-numrow">
+        ${num("Al mese", `${fmt(month, 0)} ${k.consUnit}`, monthCost != null ? `circa ${eur0(monthCost)}` : "media dichiarata")}
+        ${num("All'anno", `${fmt(year, 0)} ${k.consUnit}`, yearCost != null ? `circa ${eur0(yearCost)}` : "")}
+      </div></div>`;
+  }
+
+  _why(a, cf) {
+    const k = KIND[this._kind];
+    const p = this._proposteData(a, cf);
+    const best = this._bestOffer(a, cf);
+    let cur = cf && cf.costo_mese_attuale_eur != null ? Number(cf.costo_mese_attuale_eur) : null;
+    let alt = cf && cf.costo_mese_alternativa_eur != null ? Number(cf.costo_mese_alternativa_eur) : null;
+    let altLabel = cf && cf.tipo_alternativa === "fissa" ? "Offerta fissa tipo" : "Offerta indicizzata tipo";
+    if (cur == null && p.costo_annuo_attuale_eur != null) cur = p.costo_annuo_attuale_eur / 12;
+    if (alt == null && best && best.costo_totale_annuo_eur != null) {
+      alt = best.costo_totale_annuo_eur / 12; altLabel = "Migliore alternativa";
+    }
+    if (cur == null || alt == null) return "";
+    const max = Math.max(cur, alt, 0.01);
+    const bar = (label, value, cls) => `<div class="ie-bar-row">
+      <div class="ie-bar-lab"><span>${label}</span><b>${eur0(value)}/mese</b></div>
+      <div class="ie-bar"><i class="${cls}" style="width:${Math.max(4, Math.round(value / max * 100))}%"></i></div></div>`;
+    const curLabel = `<b>La tua offerta</b>${cf && cf.tipo_attuale === "fissa" ? " · prezzo bloccato" : cf && cf.tipo_attuale === "indicizzata" ? " · segue il mercato" : ""}`;
+    let note = "";
+    if (cf && cf.pareggio_indice != null && cf.tipo_attuale === "fissa")
+      note = `In parole semplici: il prezzo di mercato è salito, il tuo è rimasto fermo. L'indicizzata tornerebbe conveniente solo se il mercato scendesse sotto <b>${fmt(cf.pareggio_indice)} ${k.unit}</b> per un po'.`;
+    else if (this._kind === "gas")
+      note = "Il prezzo del gas segue il mercato: può scendere, ma anche risalire in fretta d'inverno.";
+    else
+      note = "Stesso consumo per entrambe: cambia solo il prezzo dell'energia e la quota mensile.";
+    return `<div class="sec ie-box"><h2>Perché conviene ${cur <= alt ? "tenerla" : "valutare il cambio"}</h2>
+      <div class="muted">Stesso consumo${cf && cf.consumo_mese != null ? `, circa ${fmt(cf.consumo_mese, 0)} ${k.consUnit} al mese` : ""}. Solo energia e quota mensile, senza oneri e imposte.</div>
+      ${bar(curLabel, cur, "green")}${bar(esc(altLabel), alt, "amber")}
+      <p class="ie-note">${note}</p></div>`;
+  }
+
+  _alternatives(a, cf) {
+    if (this._config.mostra_proposte === false) return "";
+    const p = this._proposteData(a, cf);
+    if (!p || p.disponibile === false || !Array.isArray(p.proposte) || !p.proposte.length)
+      return `<div class="sec ie-box"><h2>Le migliori alternative</h2>
+        <div class="muted">${esc(MOTIVI[p && p.motivo] || "Proposte non disponibili.")}</div></div>`;
+    const rows = [];
+    if (p.costo_annuo_attuale_eur != null)
+      rows.push(`<div class="offer cur"><div><div class="who">La tua offerta attuale</div>
+        <div class="det">${cf && cf.tipo_attuale === "fissa" ? "prezzo bloccato" : "la tua tariffa di oggi"}${a.scadenza && a.scadenza.scadenza ? ` fino al ${esc(dataIt(a.scadenza.scadenza))}` : ""}</div></div>
+        <div class="tot"><b>${eur0(p.costo_annuo_attuale_eur)}</b><small>all'anno circa</small></div></div>`);
+    for (const o of p.proposte.slice(0, 3)) {
+      const saving = o.risparmio_annuo_eur != null ? Number(o.risparmio_annuo_eur) : null;
+      const badge = saving > 0 ? `<span class="ie-badge">−${eur0(saving)}/anno</span>` : "";
+      const det = o.tipo_prezzo === "fissa"
+        ? (saving > 0 && saving < 100 ? "risparmio piccolo, prezzo bloccato" : "prezzo bloccato")
+        : "segue il mercato: può salire e scendere";
+      rows.push(`<div class="offer${saving > 0 ? " best" : ""}"><div>
+        <div class="who">${esc(o.venditore || "")} · ${esc(o.nome || "")}${badge}</div>
+        <div class="det">${det}${o.validita_fino ? ` · valida fino al ${esc(dataIt(o.validita_fino))}` : ""}${o.link ? ` · <a href="${esc(o.link)}" target="_blank" rel="noopener">scheda</a>` : ""}</div></div>
+        <div class="tot"><b>${eur0(o.costo_totale_annuo_eur)}</b><small>all'anno circa</small></div></div>`);
+    }
+    return `<div class="sec ie-box"><h2>Le migliori alternative</h2>
+      <div class="muted">Ordinate per costo annuo totale, non per prezzo unitario.</div>${rows.join("")}</div>`;
+  }
+
+  _details(a, cf) {
+    const orario = this._kind === "luce" && this._config.mostra_orario !== false
+      ? this._orarioSection() : "";
+    return `<details class="ie-details"><summary>Dettagli tecnici</summary>
+      <div class="ie-det-body">${this._kpis(a, cf)}${this._comparison(cf)}
+      ${this._chart(a, cf)}${this._history(cf)}${orario}
+      ${this._proposals(a, cf)}${this._scadenze(a)}
+      <div class="src">Fonti: ${this._kind === "luce" ? "GME (PUN mensile/orario)" : "ARERA CMEM,m (PSV mesi chiusi), mese corrente stimato"} · proposte Open Data Portale Offerte · oneri, imposte e IVA esclusi: i confronti sono tra offerte, non la bolletta finale.</div>
+      </div></details>`;
+  }
+
   _content() {
     const k = KIND[this._kind];
     const a = this._attrs();
@@ -393,18 +557,11 @@ class HabixInsightsEnergyCommodityCard extends HTMLElement {
         ${esc(k.entity)} nella card.</div>
         ${this._reportError ? `<button data-retry class="retry">Riprova</button>` : ""}</div>`;
     }
-    const tipo = cf && cf.tipo_attuale
-      ? `tariffa attuale ${cf.tipo_attuale}` : "tariffa da configurare";
-    const tabs = this._kind === "luce" && this._config.mostra_orario !== false
-      ? `<div class="ie-tabs"><button data-tab="mese" class="${this._tab === "mese" ? "on" : ""}">Mese</button>
-         <button data-tab="orario" class="${this._tab === "orario" ? "on" : ""}">🕐 Orario</button></div>` : "";
-    const mese = `${this._verdict(a, cf)}${this._kpis(a, cf)}${this._consumoReale()}${this._comparison(cf)}
-      ${this._chart(a, cf)}${this._history(cf)}${this._proposals(a, cf)}${this._scadenze(a)}`;
     return `<div class="head"><div><div class="title">${k.icon} ${esc(this._config.title || k.title)}</div>
-      <div class="sub">Modulo Energia/Prezzi · ${esc(tipo)}</div></div>
+      <div class="sub">La risposta prima, i dettagli solo se servono</div></div>
       <div class="upd">● aggiornato<br>${esc(dataIt(a.aggiornato || ""))}</div></div>
-      ${tabs}${this._tab === "orario" && this._kind === "luce" ? this._orarioSection() : mese}
-      <div class="src">Fonti: ${this._kind === "luce" ? "GME (PUN mensile/orario)" : "ARERA CMEM,m (PSV mesi chiusi), mese corrente stimato"} · proposte Open Data Portale Offerte · oneri e imposte esclusi.</div>`;
+      <div class="ie-grid">${this._answer(a, cf)}${this._consumptionSimple(a, cf)}
+      ${this._why(a, cf)}${this._alternatives(a, cf)}${this._details(a, cf)}</div>`;
   }
 
   _render() {
@@ -446,6 +603,7 @@ class IndiciEnergiaGasCard extends HabixInsightsEnergyCommodityCard {
 
 // Card combinata: Luce (con orario) + Gas nella stessa card.
 class HabixInsightsEnergyCombinedCard extends HTMLElement {
+  constructor() { super(); this._kind = "luce"; }
   setConfig(config) {
     this._config = { mostra_orario: true, ...config };
     this._luce = document.createElement("habix-insights-energy-luce-card");
@@ -455,11 +613,7 @@ class HabixInsightsEnergyCombinedCard extends HTMLElement {
     const refresh = () => { if (this._hass) this._renderCombined(); };
     this._luce._onUpdate = refresh;
     this._gas._onUpdate = refresh;
-    if (!this._hass) {
-      this.innerHTML = `<style>${IE_CSS}</style><div class="ie-combined">
-        <div class="ie-card">${this._luce._content()}</div>
-        <div class="ie-card">${this._gas._content()}</div></div>`;
-    }
+    if (!this._hass) this._renderCombined();
   }
   set hass(hass) {
     this._hass = hass;
@@ -469,19 +623,20 @@ class HabixInsightsEnergyCombinedCard extends HTMLElement {
     this._renderCombined();
   }
   _renderCombined() {
-    this.innerHTML = `<style>${IE_CSS}</style><div class="ie-combined">
-      <div class="ie-card" id="ie-luce"></div>
-      <div class="ie-card" id="ie-gas"></div></div>`;
-    const luce = this.querySelector("#ie-luce"), gas = this.querySelector("#ie-gas");
-    luce.innerHTML = this._luce._content();
-    gas.innerHTML = this._gas._content();
-    luce.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
-      this._luce._tab = b.dataset.tab; this._renderCombined();
+    const sub = this._kind === "gas" ? this._gas : this._luce;
+    this.innerHTML = `<style>${IE_CSS}</style>
+      <div class="ie-kind-tabs">
+        <button data-kind="luce" class="${this._kind === "luce" ? "on" : ""}">💡 Luce</button>
+        <button data-kind="gas" class="${this._kind === "gas" ? "on" : ""}">🔥 Gas</button>
+      </div>
+      <div class="ie-card">${sub._content()}</div>`;
+    this.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => {
+      this._kind = b.dataset.kind; this._renderCombined();
     });
     this.querySelectorAll("[data-retry]").forEach(b => b.onclick = () => {
-      for (const sub of [this._luce, this._gas]) {
-        sub._loadStarted = false; sub._reportError = null;
-        sub._loading = true; sub._maybeLoad();
+      for (const item of [this._luce, this._gas]) {
+        item._loadStarted = false; item._reportError = null;
+        item._loading = true; item._maybeLoad();
       }
       this._renderCombined();
     });
@@ -583,6 +738,55 @@ const IE_CSS = `
   .retry{margin-top:10px;border:1px solid var(--divider-color);background:transparent;
     color:var(--primary-text-color);border-radius:999px;padding:7px 14px;
     font-weight:700;cursor:pointer}
+
+  .ie-kind-tabs{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+  .ie-kind-tabs button{border:1px solid var(--divider-color,#333);
+    background:var(--ha-card-background,var(--card-background-color,#1b1c1e));
+    color:var(--primary-text-color,#f5f5f5);border-radius:999px;
+    padding:10px 22px;font-size:15px;cursor:pointer}
+  .ie-kind-tabs button.on{background:var(--primary-text-color,#f5f5f5);
+    color:var(--card-background-color,#111);font-weight:700}
+  .ie-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:14px;align-items:start}
+  @media(min-width:860px){.ie-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .ie-answer,.ie-details{grid-column:1/-1}}
+  .ie-answer{background:linear-gradient(160deg,rgba(18,53,42,.92),rgba(23,61,46,.92));
+    border:1px solid rgba(52,211,153,.45);border-radius:20px;padding:20px;color:#f5f5f5}
+  .ie-answer.warn{background:linear-gradient(160deg,rgba(61,48,18,.92),rgba(71,56,20,.92));
+    border-color:rgba(251,191,36,.45)}
+  .ie-answer .vk{color:#7ee2ae}
+  .ie-answer.warn .vk{color:#fbbf24}
+  .ie-big{font-size:32px;font-weight:850;margin:8px 0 6px;line-height:1.12}
+  .ie-lead{font-size:17px;line-height:1.45;color:#e8f5ee}
+  .ie-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .ie-pill{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);
+    border-radius:999px;padding:8px 13px;font-size:13.5px}
+  .ie-box{margin-top:0}
+  .ie-box h2{font-size:19px}
+  .ie-numrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .ie-num{background:var(--ha-card-background,var(--card-background-color));border-radius:16px;padding:14px;min-width:0}
+  .ie-num label{display:block;color:var(--secondary-text-color);font-size:12.5px;margin-bottom:5px}
+  .ie-num b{font-size:24px;overflow-wrap:anywhere}
+  .ie-num small{display:block;color:var(--secondary-text-color);margin-top:4px;line-height:1.35}
+  .ie-days{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+  .ie-day{background:var(--ha-card-background,var(--card-background-color));border-radius:999px;padding:7px 11px;font-size:13.5px}
+  .ie-day b{color:#ffd54f}
+  .ie-bar-row{margin:15px 0}
+  .ie-bar-lab{display:flex;justify-content:space-between;gap:10px;margin-bottom:7px}
+  .ie-bar-lab span{color:var(--secondary-text-color)}
+  .ie-bar{height:16px;background:var(--divider-color,rgba(255,255,255,.12));border-radius:999px;overflow:hidden}
+  .ie-bar i{display:block;height:100%;border-radius:999px}
+  .ie-bar i.green{background:#35c759}.ie-bar i.amber{background:#f5b301}
+  .ie-note{color:var(--secondary-text-color);line-height:1.45}
+  .ie-badge{display:inline-block;background:rgba(52,211,153,.16);color:#7ee2ae;
+    border-radius:999px;padding:3px 9px;font-size:12px;font-weight:800;margin-left:6px}
+  .ie-details{background:var(--secondary-background-color,#232527);
+    border:1px solid var(--divider-color,rgba(255,255,255,.09));border-radius:20px;padding:4px 18px}
+  .ie-details summary{cursor:pointer;font-size:17px;font-weight:750;padding:16px 0;list-style:none}
+  .ie-details summary::-webkit-details-marker{display:none}
+  .ie-details summary:after{content:"＋";float:right;color:var(--secondary-text-color)}
+  .ie-details[open] summary:after{content:"－"}
+  .ie-det-body{padding-bottom:16px}
+  .ie-det-body .kpis{margin-top:0}
   @media(max-width:420px){.kpis{grid-template-columns:1fr 1fr}.vsprice{font-size:21px}
     .avvioval{font-size:19px}.offer{align-items:flex-start}}
 `;

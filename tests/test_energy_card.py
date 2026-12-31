@@ -18,7 +18,7 @@ def test_versioni_allineate():
                       (PKG / "const.py").read_text()).group(1)
     card = re.search(r'const VERSION = "([^"]+)"', CARD).group(1)
     climate = re.search(r'VERSION = "([^"]+)"', CLIMATE_CARD).group(1)
-    assert manifest["version"] == const == card == climate == "0.3.1"
+    assert manifest["version"] == const == card == climate == "0.3.12"
     assert (ROOT / f"RELEASE-{manifest['version']}.md").exists()
     init = (PKG / "__init__.py").read_text()
     # Niente JS globale (0.2.8): le card le carica solo il pannello.
@@ -117,8 +117,12 @@ def test_card_separate_luce_gas():
     assert 'default: "Duferco"' not in CARD
 
 
-def test_combinata_due_colonne_desktop():
-    assert 'class="ie-combined"' in CARD
-    assert "@media(min-width:900px)" in CARD
-    assert ".ie-combined{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}" in CARD
-    assert "La tua ${tipo}" in CARD
+def test_combinata_schede_luce_gas_e_layout_semplice():
+    # Render semplice approvato: Luce/Gas una alla volta, risposta,
+    # consumo, confronto euro/mese, alternative max 3, dettagli chiusi.
+    for testo in ('data-kind="luce"', 'data-kind="gas"', "LA RISPOSTA",
+                  "Quanto consumi", "Perché conviene",
+                  "Le migliori alternative", "Dettagli tecnici",
+                  'class="ie-details"', "slice(0, 3)", "eur0(value)}/mese"):
+        assert testo in CARD, testo
+    assert "<details class=\"ie-details\" open" not in CARD
