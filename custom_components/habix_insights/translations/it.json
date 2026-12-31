@@ -49,7 +49,8 @@
           "cap": "CAP per le proposte ARERA (facoltativo)",
           "proposte_arera_attive": "Mostra proposte cambio offerta ARERA",
           "tipo_proposte": "Tipi di proposta da mostrare",
-          "soglia_risparmio_proposte_eur": "Risparmio annuo minimo per l'avviso (€/anno)"
+          "soglia_risparmio_proposte_eur": "Risparmio annuo minimo per l'avviso (€/anno)",
+          "consumo_giornaliero_luce_entity": "Sensore consumo luce giornaliero reale (kWh/giorno, qualsiasi fornitore, anche retrodatato)"
         }
       }
     },
@@ -110,7 +111,8 @@
           "cap": "CAP per le proposte ARERA (facoltativo)",
           "proposte_arera_attive": "Mostra proposte cambio offerta ARERA",
           "tipo_proposte": "Tipi di proposta da mostrare",
-          "soglia_risparmio_proposte_eur": "Risparmio annuo minimo per l'avviso (€/anno)"
+          "soglia_risparmio_proposte_eur": "Risparmio annuo minimo per l'avviso (€/anno)",
+          "consumo_giornaliero_luce_entity": "Sensore consumo luce giornaliero reale (kWh/giorno, qualsiasi fornitore, anche retrodatato)"
         }
       }
     }

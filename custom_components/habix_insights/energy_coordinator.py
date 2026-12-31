@@ -158,6 +158,9 @@ class EnergyCoordinator(DataUpdateCoordinator):
         # si usano quelle in cache e lo scarico parte in background
         # subito dopo (vedi async_setup_entry).
         self._defer_proposte = True
+        # Provider consumo giornaliero reale (manager): generico,
+        # qualsiasi fornitore; None = comportamento storico invariato.
+        self.daily_consumption_provider = None
         # Consumo reale da sensore: ricalcola il confronto in locale
         # (niente scarichi) al cambio, con throttle anti-raffica.
         entities = [
@@ -462,6 +465,16 @@ class EnergyCoordinator(DataUpdateCoordinator):
             return None
         return value if value >= 0 else None
 
+    def _daily_summary(self) -> dict:
+        if self.daily_consumption_provider is None:
+            return {"disponibile": False}
+        try:
+            return self.daily_consumption_provider() or {
+                "disponibile": False}
+        except Exception:  # noqa: BLE001 - mai bloccare il confronto
+            _LOGGER.exception("Riepilogo consumo giornaliero fallito")
+            return {"disponibile": False}
+
     def _confronto(self, pun_series, psv_series) -> dict:
         cfg = self.config
         luce_info = compare.resolve_consumption(
@@ -472,6 +485,19 @@ class EnergyCoordinator(DataUpdateCoordinator):
             manual=cfg.get(CONF_CONSUMO_LUCE),
             unit="kWh",
         )
+        daily = self._daily_summary()
+        if daily.get("disponibile") and \
+                daily.get("consumo_mensile_stimato_kwh"):
+            monthly = float(daily["consumo_mensile_stimato_kwh"])
+            luce_info = {
+                "consumo_mese": monthly,
+                "consumo_fonte": "consumo_giornaliero_reale",
+                "denominatore_consumo": (
+                    f"{monthly:g} kWh/mese stimati da consumo "
+                    f"giornaliero reale ({daily.get('base_dati')})"),
+                "sensore_consumo_non_disponibile": False,
+                "consumo_reale": daily,
+            }
         gas_info = compare.resolve_consumption(
             entity_value=self._entity_consumption(
                 cfg.get(CONF_CONSUMO_GAS_ENTITY), {"Smc", "m³", "m3"}
@@ -506,6 +532,13 @@ class EnergyCoordinator(DataUpdateCoordinator):
         }
 
     def _annual_consumption(self, kind, confronto):
+        if kind == "luce":
+            daily = self._daily_summary()
+            if daily.get("disponibile") and \
+                    daily.get("consumo_annuale_stimato_kwh") and \
+                    (daily.get("giorni_registrati") or 0) >= 7:
+                return (float(daily["consumo_annuale_stimato_kwh"]),
+                        "consumo_giornaliero_reale")
         explicit = self.config.get(
             CONF_CONSUMO_ANNUO_LUCE if kind == "luce"
             else CONF_CONSUMO_ANNUO_GAS)
@@ -713,7 +746,8 @@ class EnergyCoordinator(DataUpdateCoordinator):
     def report(self) -> dict:
         """Report Energia per websocket/card/Suite (vedi energy_module)."""
         return energy_report_payload(
-            self.data, self.config, dt_util.now(), self.costo_avvio())
+            self.data, self.config, dt_util.now(), self.costo_avvio(),
+            consumo_reale=self._daily_summary())
 
     def _scadenze(self, today: dt.date) -> dict:
         anticipo = self.config.get(CONF_ANTICIPO_SCADENZA)

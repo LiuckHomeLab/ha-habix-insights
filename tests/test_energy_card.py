@@ -18,10 +18,11 @@ def test_versioni_allineate():
                       (PKG / "const.py").read_text()).group(1)
     card = re.search(r'const VERSION = "([^"]+)"', CARD).group(1)
     climate = re.search(r'VERSION = "([^"]+)"', CLIMATE_CARD).group(1)
-    assert manifest["version"] == const == card == climate == "0.2.0"
+    assert manifest["version"] == const == card == climate == "0.3.1"
     assert (ROOT / f"RELEASE-{manifest['version']}.md").exists()
     init = (PKG / "__init__.py").read_text()
-    assert "add_extra_js_url(hass, f\"{card_url}?v={VERSION}\")" in init
+    # Niente JS globale (0.2.8): le card le carica solo il pannello.
+    assert "add_extra_js_url" not in init
     const_text = (PKG / "const.py").read_text()
     assert "habix-insights-climate-card.js" in const_text
     assert "habix-insights-energy-card.js" in const_text

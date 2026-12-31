@@ -136,7 +136,7 @@ def test_version_alignment():
     pkg = root / "custom_components/habix_insights"
     manifest = json.loads((pkg / "manifest.json").read_text())
     const = (pkg / "const.py").read_text()
-    assert manifest["version"] == "0.2.0"
+    assert manifest["version"] == "0.3.1"
     assert re.search(rf'VERSION = "{manifest["version"]}"', const)
     for js in ("habix-insights-energy-card.js",
                "habix-insights-climate-card.js"):

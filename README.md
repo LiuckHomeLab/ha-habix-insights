@@ -90,6 +90,17 @@ elettrodomestico** ora rispetto alle ore successive.
   ora migliore e risparmio. Servizio con risposta
   `habix_insights.costo_avvio` (stessi parametri di
   `indici_energia.costo_avvio`).
+- **Consumo giornaliero reale** (dalla 0.3.1): entità sensor
+  configurabile `consumo_giornaliero_luce_entity` con i kWh di un
+  giorno da **qualsiasi fornitore o integrazione**, anche pubblicato
+  retrodatato. Se il sensore dichiara `period_start`/`period_end`
+  conta la data vera del periodo, altrimenti si assume il giorno
+  precedente all'aggiornamento (base dati dichiarata). Import
+  idempotente con recupero dal recorder, dedup per data+entità e
+  correzioni che aggiornano; cambiando fornitore lo storico resta.
+  La card Luce mostra ultimi giorni, media, mese e costo stimato;
+  confronto e proposte usano consumo mensile/annuale reale quando
+  disponibile. Senza sorgente, comportamento invariato.
 - **Alert cambio offerta e scadenze**: binary sensor e notifiche
   opzionali (vuoto di default = nessuna notifica) solo alla
   transizione.

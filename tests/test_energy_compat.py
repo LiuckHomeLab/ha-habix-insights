@@ -47,6 +47,7 @@ CONTRACT_KEYS = {
     "soglia_risparmio_proposte_eur", "penale_recesso_luce_eur",
     "penale_recesso_gas_eur", "potenza_avvio_w", "durata_avvio_minuti",
     "ore_confronto_avvio", "billy_entity", "months",
+    "consumo_giornaliero_luce_entity",
 }
 CLIMATE_KEYS = {
     "climate_zones", "boiler_sensor", "heat_pumps", "outdoor_entity",
@@ -58,7 +59,7 @@ CLIMATE_KEYS = {
 
 def test_chiavi_energia_verbatim_contratto_suite():
     assert set(ENERGY_CONFIG_KEYS) == CONTRACT_KEYS
-    assert len(ENERGY_CONFIG_KEYS) == len(CONTRACT_KEYS) == 34
+    assert len(ENERGY_CONFIG_KEYS) == len(CONTRACT_KEYS) == 35
     # billy_entity è nel contratto ma non nel form (storica, preservata).
     assert "billy_entity" not in ENERGY_OPTIONAL_KEYS
     assert set(ENERGY_OPTIONAL_KEYS) < CONTRACT_KEYS
@@ -169,12 +170,12 @@ def test_config_flow_selettori_e_sezione_energia():
     for step in steps:
         assert step == '"any"' or float(step) >= 0.001, step
     assert '_num_any' in flow and '"any"' in flow
-    # Etichette form per ogni campo (12 Clima + 33 Energia).
+    # Etichette form per ogni campo (12 Clima + 34 Energia).
     for name in ("strings.json", "translations/it.json",
                  "translations/en.json"):
         data = json.loads((PKG / name).read_text())
         labels = data["config"]["step"]["user"]["data"]
-        assert len(labels) == 45, (name, len(labels))
+        assert len(labels) == 46, (name, len(labels))
         assert set(labels) == CLIMATE_KEYS | (CONTRACT_KEYS - {"billy_entity"})
         assert data["options"]["step"]["init"]["data"].keys() == labels.keys()
 

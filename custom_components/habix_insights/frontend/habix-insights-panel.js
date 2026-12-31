@@ -1,6 +1,6 @@
-/* Habix Insights - pannello v0.3.0 (non modificabile, stile Habix) */
+/* Habix Insights - pannello v0.3.1 (non modificabile, stile Habix) */
 (() => {
-const PANEL_VERSION = "0.3.0";
+const PANEL_VERSION = "0.3.1";
 const MODULES = [
   { id: "clima", label: "Clima", tag: "habix-insights-climate-card",
     url: "/habix_insights/habix-insights-climate-card.js" },
@@ -114,7 +114,8 @@ for (const tag of ["habix-insights-panel", "habix-insights-panel-0-2-2",
                    "habix-insights-panel-0-2-3", "habix-insights-panel-0-2-4",
                    "habix-insights-panel-0-2-5",
                    "habix-insights-panel-0-2-6", "habix-insights-panel-0-2-7",
-                   "habix-insights-panel-0-2-8", "habix-insights-panel-0-2-9"]) {
+                   "habix-insights-panel-0-2-8", "habix-insights-panel-0-2-9",
+                   "habix-insights-panel-0-3-0", "habix-insights-panel-0-3-1"]) {
   if (!customElements.get(tag)) {
     customElements.define(tag, class extends HabixInsightsPanel {});
   }

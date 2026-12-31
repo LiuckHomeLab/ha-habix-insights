@@ -65,13 +65,12 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     async_register_websocket(hass)
     if "frontend" in hass.config.components and "http" in hass.config.components:
         try:
-            from homeassistant.components.frontend import add_extra_js_url
             from homeassistant.components.http import StaticPathConfig
 
             frontend_dir = os.path.join(os.path.dirname(__file__), "frontend")
             await hass.http.async_register_static_paths(
                 [StaticPathConfig("/habix_insights", frontend_dir, False)])
-            # Niente add_extra_js_url: le card le carica il pannello.
+            # Niente registrazione globale JS: le card le carica il pannello.
             # Caricarle globalmente a ogni sessione frontend, in
             # convivenza con Indici Energia, ha reso nera l'intera
             # interfaccia (30/12/2026).
@@ -104,6 +103,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # delle fonti lascia i sensori Energia unavailable con motivo,
     # senza far fallire l'intera entry.
     manager.energy = EnergyCoordinator(hass, entry)
+    manager.energy.daily_consumption_provider = \
+        manager.daily_consumption_summary
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = manager
     await manager.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

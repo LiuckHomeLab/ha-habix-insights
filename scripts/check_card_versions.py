@@ -5,9 +5,10 @@ Regola (incidente cache card 15/12/2026): manifest.json, la costante
 VERSION/CARD_VERSION/FRONTEND_VERSION del backend (usata per registrare
 la risorsa Lovelace/pannello con ``?v=``) e ogni versione scritta nei JS
 frontend devono coincidere, altrimenti i telefoni servono la card
-vecchia dalla cache. Il tag del pannello deve essere versionato
-(``nome-panel-0-1-2``) perche' una classe gia' registrata nella sessione
-frontend non si puo' sostituire; i tag card restano stabili (sono scritti
+vecchia dalla cache. Il tag del pannello deve essere STABILE
+(``nome-panel``, lezione 30/12/2026: tag versionato mai definito dal JS
+= schermata nera) con alias versionati nel JS; niente registrazione
+globale JS delle card (le carica il pannello). I tag card restano stabili (sono scritti
 nelle dashboard) ma ogni ``customElements.define`` deve essere protetto
 da ``customElements.get`` per non bloccare il resto del file se lo script
 viene rieseguito nella stessa sessione.
@@ -74,10 +75,9 @@ def main() -> int:
     init_text = (comp / "__init__.py").read_text(encoding="utf-8") \
         if (comp / "__init__.py").is_file() else ""
     versioned = r"\?v=\{(?:" + "|".join(VERSION_NAMES) + r")\}"
-    if re.search(r"^CARD_URLS?\s*=", backend, re.M):
-        if not re.search(r"add_extra_js_url\([^)]*" + versioned, init_text):
-            errors.append("__init__.py: card non registrata con "
-                          "add_extra_js_url(...?v={VERSION})")
+    if "add_extra_js_url" in init_text:
+        errors.append("__init__.py: registrazione globale JS vietata "
+                      "(le card le carica il pannello)")
     if re.search(r"^PANEL_URL\s*=", backend, re.M):
         if not re.search(r'"module_url":\s*f"[^"]*' + versioned, init_text):
             errors.append("__init__.py: pannello senza "
@@ -92,19 +92,16 @@ def main() -> int:
         if not (frontend_dir / url[1]).is_file():
             errors.append(f"backend: {url[0]} non esiste in frontend/")
 
-    # --- Tag pannello versionato, backend e JS allineati ---
+    # --- Tag pannello stabile, backend e JS allineati ---
     panel_base = None
     m = re.search(r'^PANEL_ELEMENT\s*=\s*(.+)$', backend, re.M)
     if m:
         expr = m.group(1).strip()
-        fstr = re.match(
-            r'f["\']([\w-]+)-\{(' + "|".join(VERSION_NAMES) +
-            r")\.replace\(['\"]\.['\"],\s*['\"]-['\"]\)\}[\"']", expr)
-        if fstr:
-            panel_base = fstr.group(1)
+        plain = re.match(r'["\']([\w-]+)["\']', expr)
+        if plain and not re.search(r"-\d+-\d+-\d+$", plain.group(1)):
+            panel_base = plain.group(1)
         else:
-            errors.append(f"PANEL_ELEMENT non versionato: {expr} "
-                          "(usare f\"nome-panel-{VERSION.replace('.', '-')}\")")
+            errors.append(f"PANEL_ELEMENT deve essere stabile: {expr}")
 
     # --- JS: versioni scritte, banner, tag pannello, define protetti ---
     for js in js_files:
@@ -121,17 +118,22 @@ def main() -> int:
             errors.append(f"{js.name}: banner v{m.group(1)} "
                           f"!= manifest {version}")
         for m in re.finditer(r'PANEL_TAG\s*=\s*["\']([^"\']+)["\']', text):
-            if not m.group(1).endswith("-" + dashed):
+            if panel_base and m.group(1) == panel_base:
+                pass
+            elif not m.group(1).endswith("-" + dashed):
                 errors.append(f"{js.name}: PANEL_TAG {m.group(1)} "
                               f"non finisce con -{dashed}")
-            if panel_base and m.group(1) != f"{panel_base}-{dashed}":
+            if panel_base and m.group(1) not in (
+                    panel_base, f"{panel_base}-{dashed}"):
                 errors.append(f"{js.name}: PANEL_TAG {m.group(1)} != "
                               f"{panel_base}-{dashed} (backend)")
         if "panel" in js.name and panel_base:
-            expected = f"{panel_base}-{dashed}"
-            if expected not in text:
-                errors.append(f"{js.name}: tag pannello {expected} "
-                              "non presente nel JS")
+            if f'"{panel_base}"' not in text:
+                errors.append(f"{js.name}: tag pannello stabile "
+                              f"{panel_base} non presente nel JS")
+            if f"{panel_base}-{dashed}" not in text:
+                errors.append(f"{js.name}: alias pannello "
+                              f"{panel_base}-{dashed} non presente")
         for m in re.finditer(
                 r'customElements\.define\(\s*("[^"]+"|\'[^\']+\'|'
                 r'[A-Za-z_$][\w$]*)', text):

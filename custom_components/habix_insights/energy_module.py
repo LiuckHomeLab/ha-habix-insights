@@ -23,6 +23,7 @@ from .const import (
     CONF_CONSUMO_ANNUO_LUCE,
     CONF_CONSUMO_GAS,
     CONF_CONSUMO_GAS_ENTITY,
+    CONF_CONSUMO_GIORNALIERO_LUCE_ENTITY,
     CONF_CONSUMO_LUCE,
     CONF_CONSUMO_LUCE_ENTITY,
     CONF_DURATA_AVVIO,
@@ -127,6 +128,7 @@ _INT_KEYS = (CONF_MONTHS, CONF_ANTICIPO_SCADENZA, CONF_ORE_CONFRONTO_AVVIO)
 _TEXT_KEYS = (
     CONF_COMUNE, CONF_CAP, CONF_NOTIFY,
     CONF_CONSUMO_LUCE_ENTITY, CONF_CONSUMO_GAS_ENTITY,
+    CONF_CONSUMO_GIORNALIERO_LUCE_ENTITY,
 )
 _DATE_KEYS = (
     CONF_SCADENZA_LUCE, CONF_SCADENZA_GAS,
@@ -234,6 +236,7 @@ def energy_configured(config: dict | None) -> bool:
         CONF_TIPO_TARIFFA_GAS, CONF_CONSUMO_LUCE, CONF_CONSUMO_GAS,
         CONF_CONSUMO_ANNUO_LUCE, CONF_CONSUMO_ANNUO_GAS,
         CONF_POTENZA_AVVIO, CONF_SCADENZA_LUCE, CONF_SCADENZA_GAS,
+        CONF_CONSUMO_GIORNALIERO_LUCE_ENTITY,
     )
     return any(cfg.get(key) not in (None, "") for key in meaningful)
 
@@ -396,7 +399,8 @@ def pun_orario_attributes(data: dict | None, now: dt.datetime) -> dict:
 
 
 def energy_report_payload(data: dict | None, config: dict | None,
-                          now: dt.datetime, avvio: dict | None) -> dict:
+                          now: dt.datetime, avvio: dict | None,
+                          consumo_reale: dict | None = None) -> dict:
     """Report Energia per websocket/card/Suite (strutture = attributi)."""
     data = data or {}
     pun = data.get("pun") or []
@@ -419,6 +423,7 @@ def energy_report_payload(data: dict | None, config: dict | None,
         },
         "pun_orario": pun_orario_attributes(data, now),
         "costo_avvio": avvio or {},
+        "consumo_reale": consumo_reale or {"disponibile": False},
         "confronto": data.get("confronto") or {},
         "proposte": data.get("proposte") or {},
         "scadenze": data.get("scadenze") or {},

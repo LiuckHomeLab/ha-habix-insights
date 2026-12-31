@@ -1,4 +1,4 @@
-/* Habix Insights - card Energia/Prezzi v0.3.0 */
+/* Habix Insights - card Energia/Prezzi v0.3.1 */
 // custom:habix-insights-energy-card (+ -luce-card / -gas-card) e alias
 // di compatibilità custom:indici-energia-card, -luce-card, -gas-card
 // (migrati da Indici Energia): ogni tag è registrato solo se non già
@@ -6,7 +6,7 @@
 // registrazione doppia rompe la sessione frontend, in qualsiasi
 // ordine i due script vengano caricati.
 (() => {
-const VERSION = "0.3.0";
+const VERSION = "0.3.1";
 const MESI = ["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
 const MESI_L = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -198,7 +198,7 @@ class HabixInsightsEnergyCommodityCard extends HTMLElement {
     const tot = hasCost ? cf.costo_mese_attuale_eur + cf.costo_mese_alternativa_eur : 0;
     const wCur = hasCost && tot > 0 ? Math.round(cf.costo_mese_attuale_eur / tot * 100) : 50;
     return `<div class="sec"><h2>Confronto ${esc(meseNome(cf.mese_indice))}${cf.consumo_mese != null ? ` · ${fmt(cf.consumo_mese, 0)} ${k.consUnit}/mese` : ""}</h2>
-      <div class="muted">Costo totale materia prima + quota fissa · consumo ${esc(cf.consumo_fonte === "manuale" ? "manuale dichiarato" : cf.consumo_fonte ? "da sensore" : "non configurato")}</div>
+      <div class="muted">Costo totale materia prima + quota fissa · consumo ${esc(cf.consumo_fonte === "manuale" ? "manuale dichiarato" : cf.consumo_fonte === "consumo_giornaliero_reale" ? "reale giornaliero" : cf.consumo_fonte ? "da sensore" : "non configurato")}</div>
       <div class="vs">
         ${box(curWins, `La tua ${cf.tipo_attuale}`, cf.prezzo_attuale, detail(cf.tipo_attuale),
           hasCost ? cf.costo_mese_attuale_eur : null)}
@@ -285,7 +285,7 @@ class HabixInsightsEnergyCommodityCard extends HTMLElement {
           ${o.differenza_vs_attuale_eur != null ? `<small class="${o.differenza_vs_attuale_eur < 0 ? "green" : "red"}">${o.differenza_vs_attuale_eur > 0 ? "+" : ""}${eur(o.differenza_vs_attuale_eur)}/anno</small>` : ""}</div>
         </div>`).join("");
       body = `<div class="formula">Costo annuo materia prima = <b>consumo annuo × prezzo + quota fissa × 12</b><br>
-        Base: ${fmt(p.consumo_annuo, 0)} ${k.consUnit}/anno (${esc(p.consumo_annuo_fonte === "mensile_x12" ? "mensile × 12" : "configurato")})
+        Base: ${fmt(p.consumo_annuo, 0)} ${k.consUnit}/anno (${esc(p.consumo_annuo_fonte === "mensile_x12" ? "mensile × 12" : p.consumo_annuo_fonte === "consumo_giornaliero_reale" ? "consumo giornaliero reale" : "configurato")})
         · indicizzate stimate su ${k.index} medio 12 mesi ${fmt(p.indice_medio_12_mesi)} ${k.unit}</div>
         ${cur}${offers}`;
     }
@@ -362,6 +362,18 @@ class HabixInsightsEnergyCommodityCard extends HTMLElement {
       </div><div class="muted" style="margin-top:8px">${esc(a.messaggio || "Solo materia prima; oneri, imposte e quota fissa esclusi.")}</div></div>`;
   }
 
+  _consumoReale() {
+    if (this._kind !== "luce" || !this._report) return "";
+    const c = this._report.consumo_reale;
+    if (!c || !c.disponibile) return "";
+    const giorni = (c.ultimi_giorni || []).map(g =>
+      `<span class="chip">${esc(String(g.data).slice(8, 10))}/${esc(String(g.data).slice(5, 7))} <b>${fmt(g.kwh, 1)} kWh</b></span>`).join("");
+    return `<div class="sec"><h2>Consumo reale</h2>
+      <div class="muted">Ultimo giorno registrato ${esc(c.ultimo_giorno)}: <b>${fmt(c.ultimo_kwh, 2)} kWh</b> · media ${fmt(c.media_giornaliera_30g_kwh, 2)} kWh/giorno (${esc(c.base_dati)})</div>
+      <div class="chips">${giorni}</div>
+      <div class="muted" style="margin-top:8px">Mese ${esc(c.mese_riferimento)}: ${fmt(c.mese_kwh_registrati, 1)} kWh in ${c.mese_giorni_registrati}/${c.mese_giorni_totali} giorni${c.costo_mese_registrato_eur != null ? ` · costo stimato ${eur(c.costo_mese_registrato_eur)}` : ""} · mese stimato ${fmt(c.consumo_mensile_stimato_kwh, 0)} kWh${c.costo_mensile_stimato_eur != null ? ` (${eur(c.costo_mensile_stimato_eur)})` : ""} · anno stimato ${fmt(c.consumo_annuale_stimato_kwh, 0)} kWh. Dato del fornitore, può arrivare retrodatato: conta la data del periodo.</div></div>`;
+  }
+
   _content() {
     const k = KIND[this._kind];
     const a = this._attrs();
@@ -384,7 +396,7 @@ class HabixInsightsEnergyCommodityCard extends HTMLElement {
     const tabs = this._kind === "luce" && this._config.mostra_orario !== false
       ? `<div class="tabs"><button data-tab="mese" class="${this._tab === "mese" ? "on" : ""}">Mese</button>
          <button data-tab="orario" class="${this._tab === "orario" ? "on" : ""}">🕐 Orario</button></div>` : "";
-    const mese = `${this._verdict(a, cf)}${this._kpis(a, cf)}${this._comparison(cf)}
+    const mese = `${this._verdict(a, cf)}${this._kpis(a, cf)}${this._consumoReale()}${this._comparison(cf)}
       ${this._chart(a, cf)}${this._history(cf)}${this._proposals(a, cf)}${this._scadenze(a)}`;
     return `<div class="head"><div><div class="title">${k.icon} ${esc(this._config.title || k.title)}</div>
       <div class="sub">Modulo Energia/Prezzi · ${esc(tipo)}</div></div>

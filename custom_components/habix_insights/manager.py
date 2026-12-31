@@ -36,6 +36,9 @@ from .backfill import MAX_BACKFILL_DAYS, build_backfill_buckets, merge_backfill
 from .climate_module import climate_snapshot, configured_entities
 from .const import (
     CONF_CLIMATE_ZONES,
+    CONF_CONSUMO_GIORNALIERO_LUCE_ENTITY,
+    CONF_PREZZO_LUCE,
+    CONF_QUOTA_LUCE,
     CONF_HEAT_PUMPS,
     CONF_SAMPLE_INTERVAL_MIN,
     DAILY_RETENTION_DAYS,
@@ -43,6 +46,10 @@ from .const import (
     DEFAULT_SAMPLE_INTERVAL_MIN,
     DOMAIN,
     HOURLY_RETENTION_DAYS,
+)
+from .daily_consumption import (
+    daily_summary, merge_daily_records, parse_daily_state,
+    prune_daily_records,
 )
 from .energy_compare import merge_config
 from .energy_module import energy_configured, imported_energy_keys
@@ -86,6 +93,8 @@ def sources_status(config: dict) -> dict[str, Any]:
         "outdoor_entity": config.get("outdoor_entity") or None,
         "pump_power_sensor": config.get("pump_power_sensor") or None,
         "pump_energy_sensor": config.get("pump_energy_sensor") or None,
+        "daily_consumption_entity": config.get(
+            CONF_CONSUMO_GIORNALIERO_LUCE_ENTITY) or None,
         "energy": {
             "configured": energy_configured(config),
             "config_keys_present": imported_energy_keys(config),
@@ -129,6 +138,11 @@ class InsightsManager:
                     self._data["daily"] = stored["daily"]
                 if isinstance(stored.get("backfill"), dict):
                     self._data["backfill"] = stored["backfill"]
+                if isinstance(stored.get("energy_daily"), dict):
+                    self._data["energy_daily"] = stored["energy_daily"]
+                if isinstance(stored.get("energy_daily_meta"), dict):
+                    self._data["energy_daily_meta"] = \
+                        stored["energy_daily_meta"]
         except Exception:  # noqa: BLE001 - store corrotto non blocca il setup
             _LOGGER.exception("Archivio Habix Insights non leggibile, riparto vuoto")
         interval = timedelta(minutes=self.sample_interval_min)
@@ -138,6 +152,17 @@ class InsightsManager:
         if entities:
             self._unsubs.append(async_track_state_change_event(
                 self.hass, entities, self._on_state_change))
+        daily_entity = self.config.get(
+            CONF_CONSUMO_GIORNALIERO_LUCE_ENTITY)
+        if daily_entity:
+            self._unsubs.append(async_track_state_change_event(
+                self.hass, [daily_entity], self._on_daily_state_change))
+            self._import_daily_current()
+            meta = self._data.get("energy_daily_meta") or {}
+            if meta.get("recorder_entity") != daily_entity:
+                self.hass.async_create_background_task(
+                    self.async_daily_recorder_import(),
+                    "habix_insights_consumo_giornaliero_recorder")
         # Primo campione: fissa la base senza accumulare tempo ignoto.
         self._sample(initial=True)
         # Recupero storico una tantum dal recorder (background, mai
@@ -206,6 +231,94 @@ class InsightsManager:
         for listener in list(self._listeners):
             listener()
 
+
+    # --------------------------------------- consumo giornaliero luce
+    def _import_daily_current(self) -> None:
+        entity_id = self.config.get(CONF_CONSUMO_GIORNALIERO_LUCE_ENTITY)
+        if not entity_id:
+            return
+        state = self.hass.states.get(entity_id)
+        if state is None:
+            return
+        record = parse_daily_state(
+            entity_id, state.state, dict(state.attributes or {}),
+            state.last_updated or state.last_changed)
+        if record:
+            self._merge_daily([record])
+
+    def _merge_daily(self, records) -> dict:
+        merged, stats = merge_daily_records(
+            self._data.get("energy_daily"), records)
+        self._data["energy_daily"] = prune_daily_records(
+            merged, dt_util.now().date())
+        if stats["nuovi"] or stats["aggiornati"]:
+            self._store.async_delay_save(lambda: self._data, 10)
+            for listener in list(self._listeners):
+                listener()
+        return stats
+
+    @callback
+    def _on_daily_state_change(self, _event) -> None:
+        self._import_daily_current()
+
+    async def async_daily_recorder_import(self) -> dict:
+        """Recupero storico recorder dell'entità consumo giornaliero.
+
+        Idempotente (dedup data+entità): rilanciabile a ogni cambio
+        entità/fornitore. Attributi periodo dagli stati storici se
+        presenti, altrimenti fallback giorno precedente dichiarato.
+        """
+        entity_id = self.config.get(CONF_CONSUMO_GIORNALIERO_LUCE_ENTITY)
+        if not entity_id:
+            return {"importato": False, "motivo": "non_configurata"}
+        if "recorder" not in self.hass.config.components:
+            return {"importato": False, "motivo": "recorder_assente"}
+        now = dt_util.now()
+        start = now - timedelta(days=400)
+        try:
+            from homeassistant.components.recorder import (
+                get_instance, history,
+            )
+            recorder = get_instance(self.hass)
+            states = await recorder.async_add_executor_job(
+                history.get_significant_states,
+                self.hass, dt_util.as_utc(start), dt_util.as_utc(now),
+                [entity_id], None, True, False, False, False,
+            )
+        except Exception:  # noqa: BLE001 - mai bloccare l'integrazione
+            _LOGGER.exception(
+                "Recupero consumo giornaliero dal recorder fallito")
+            return {"importato": False, "motivo": "errore_recorder"}
+        records = []
+        for state in (states or {}).get(entity_id) or []:
+            record = parse_daily_state(
+                entity_id, state.state, dict(state.attributes or {}),
+                state.last_updated or state.last_changed)
+            if record:
+                records.append(record)
+        stats = self._merge_daily(records)
+        self._data["energy_daily_meta"] = {
+            "recorder_entity": entity_id,
+            "recorder_import_at": now.isoformat(),
+            "records": len(records), **stats,
+        }
+        await self._store.async_save(lambda: self._data)
+        return {"importato": True, "records": len(records), **stats}
+
+    def daily_consumption_summary(self) -> dict:
+        entity_id = self.config.get(CONF_CONSUMO_GIORNALIERO_LUCE_ENTITY)
+        if not entity_id:
+            return {"disponibile": False, "motivo": "non_configurata"}
+        def _num(key):
+            try:
+                value = float(self.config.get(key))
+                return value if value >= 0 else None
+            except (TypeError, ValueError):
+                return None
+        return daily_summary(
+            self._data.get("energy_daily"), dt_util.now().date(),
+            price_eur_kwh=_num(CONF_PREZZO_LUCE),
+            fee_eur_month=_num(CONF_QUOTA_LUCE), entity_id=entity_id)
 
     # ------------------------------------------------- recupero storico
     def _backfill_boundary(self, now: datetime) -> datetime:

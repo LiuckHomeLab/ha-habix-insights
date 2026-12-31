@@ -1,7 +1,7 @@
 """Costanti Habix Insights (moduli Clima ed Energia/Prezzi)."""
 
 DOMAIN = "habix_insights"
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 CARD_URL = "/habix_insights/habix-insights-climate-card.js"
 ENERGY_CARD_URL = "/habix_insights/habix-insights-energy-card.js"
 CARD_URLS = (CARD_URL, ENERGY_CARD_URL)
@@ -53,6 +53,8 @@ CONF_SPREAD_GAS = "spread_gas"
 CONF_SCADENZA_LUCE = "scadenza_tariffa_luce"  # data ISO opzionale
 CONF_SCADENZA_GAS = "scadenza_tariffa_gas"    # data ISO opzionale
 CONF_CONSUMO_LUCE_ENTITY = "consumo_luce_entity"  # sensore kWh/mese
+CONF_CONSUMO_GIORNALIERO_LUCE_ENTITY = (
+    "consumo_giornaliero_luce_entity")  # sensore kWh/giorno, generico
 CONF_CONSUMO_GAS_ENTITY = "consumo_gas_entity"    # sensore Smc/mese
 CONF_ANTICIPO_SCADENZA = "anticipo_scadenza_giorni"
 CONF_NOTIFY = "notify_service"              # es. notify.famiglia, vuoto = nessuna
@@ -108,6 +110,7 @@ ENERGY_CONFIG_KEYS = (
     CONF_PENALE_LUCE, CONF_PENALE_GAS,
     CONF_POTENZA_AVVIO, CONF_DURATA_AVVIO, CONF_ORE_CONFRONTO_AVVIO,
     CONF_BILLY_ENTITY, CONF_MONTHS,
+    CONF_CONSUMO_GIORNALIERO_LUCE_ENTITY,
 )
 
 # Chiavi Energia opzionali mostrate nel form: assenti/vuote = None
@@ -124,6 +127,7 @@ ENERGY_OPTIONAL_KEYS = (
     CONF_SPREAD_GAS, CONF_TIPO_TARIFFA_GAS, CONF_SCADENZA_ALT_GAS,
     CONF_CONSUMO_ANNUO_GAS, CONF_PENALE_GAS,
     CONF_COMUNE, CONF_CAP, CONF_NOTIFY,
+    CONF_CONSUMO_GIORNALIERO_LUCE_ENTITY,
 )
 
 # €/Smc = €/MWh * fattore (PCS riferimento ARERA 0,038520 GJ/Smc).

@@ -49,7 +49,8 @@
           "cap": "Postcode for ARERA offers (optional)",
           "proposte_arera_attive": "Show ARERA switch proposals",
           "tipo_proposte": "Proposal types to show",
-          "soglia_risparmio_proposte_eur": "Minimum annual saving to alert (€/year)"
+          "soglia_risparmio_proposte_eur": "Minimum annual saving to alert (€/year)",
+          "consumo_giornaliero_luce_entity": "Real daily electricity use sensor (kWh/day, any provider, may be backdated)"
         }
       }
     },
@@ -110,7 +111,8 @@
           "cap": "Postcode for ARERA offers (optional)",
           "proposte_arera_attive": "Show ARERA switch proposals",
           "tipo_proposte": "Proposal types to show",
-          "soglia_risparmio_proposte_eur": "Minimum annual saving to alert (€/year)"
+          "soglia_risparmio_proposte_eur": "Minimum annual saving to alert (€/year)",
+          "consumo_giornaliero_luce_entity": "Real daily electricity use sensor (kWh/day, any provider, may be backdated)"
         }
       }
     }
