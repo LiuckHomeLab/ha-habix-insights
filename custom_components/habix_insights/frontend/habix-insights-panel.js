@@ -1,7 +1,7 @@
 /* Habix Insights pannello bundle: card Clima+Energia incluse */
-/* Habix Insights - card Analisi Clima v0.3.3 */
+/* Habix Insights - card Analisi Clima v0.3.4 */
 (() => {
-const HABIX_INSIGHTS_VERSION = "0.3.3";
+const HABIX_INSIGHTS_VERSION = "0.3.4";
 
 class HabixInsightsClimateCard extends HTMLElement {
   constructor() {
@@ -302,7 +302,7 @@ window.customCards.push({
 });
 })();
 
-/* Habix Insights - card Energia/Prezzi v0.3.3 */
+/* Habix Insights - card Energia/Prezzi v0.3.4 */
 // custom:habix-insights-energy-card (+ -luce-card / -gas-card) e alias
 // di compatibilità custom:indici-energia-card, -luce-card, -gas-card
 // (migrati da Indici Energia): ogni tag è registrato solo se non già
@@ -310,7 +310,7 @@ window.customCards.push({
 // registrazione doppia rompe la sessione frontend, in qualsiasi
 // ordine i due script vengano caricati.
 (() => {
-const VERSION = "0.3.3";
+const VERSION = "0.3.4";
 const MESI = ["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
 const MESI_L = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1024,13 +1024,13 @@ for (const card of [
 console.info(`Habix Insights Energia card ${VERSION}`);
 })();
 
-/* Habix Insights - pannello v0.3.3 (non modificabile, stile Habix) */
+/* Habix Insights - pannello v0.3.4 (non modificabile, stile Habix) */
 (() => {
-const PANEL_VERSION = "0.3.3";
+const PANEL_VERSION = "0.3.4";
 const MODULES = [
-  { id: "clima", label: "Clima", tag: "habix-insights-climate-card",
+  { id: "clima", label: "Clima", tag: "habix-insights-climate-card-0-3-4",
     url: "/habix_insights/habix-insights-climate-card.js" },
-  { id: "energia", label: "Energia e prezzi", tag: "habix-insights-energy-card",
+  { id: "energia", label: "Energia e prezzi", tag: "habix-insights-energy-card-0-3-4",
     url: "/habix_insights/habix-insights-energy-card.js" },
 ];
 
@@ -1111,21 +1111,30 @@ class HabixInsightsPanel extends HTMLElement {
       return;
     }
     if (this._module !== mod.id) return;
-    const card = document.createElement(mod.tag);
-    if (card.setConfig) card.setConfig({ type: `custom:${mod.tag}` });
-    if (this._hass) card.hass = this._hass;
-    this._card = card;
-    content.replaceChildren(card);
+    try {
+      const card = document.createElement(mod.tag);
+      if (card.setConfig) card.setConfig({ type: `custom:${mod.tag}` });
+      if (this._hass) card.hass = this._hass;
+      this._card = card;
+      content.replaceChildren(card);
+    } catch (err) {
+      content.innerHTML = `<div class="loading">Errore modulo: ${String(err && err.message || err)}</div>`;
+    }
   }
 }
 
+for (const [alias, baseTag] of [["habix-insights-climate-card-0-3-4", "habix-insights-climate-card"],
+                                ["habix-insights-energy-card-0-3-4", "habix-insights-energy-card"]]) {
+  const Base = customElements.get(baseTag);
+  if (Base && !customElements.get(alias)) customElements.define(alias, class extends Base {});
+}
 for (const tag of ["habix-insights-panel", "habix-insights-panel-0-2-2",
                    "habix-insights-panel-0-2-3", "habix-insights-panel-0-2-4",
                    "habix-insights-panel-0-2-5",
                    "habix-insights-panel-0-2-6", "habix-insights-panel-0-2-7",
                    "habix-insights-panel-0-2-8", "habix-insights-panel-0-2-9",
                    "habix-insights-panel-0-3-0", "habix-insights-panel-0-3-1", "habix-insights-panel-0-3-2",
-                   "habix-insights-panel-0-3-3"]) {
+                   "habix-insights-panel-0-3-3", "habix-insights-panel-0-3-4"]) {
   if (!customElements.get(tag)) {
     customElements.define(tag, class extends HabixInsightsPanel {});
   }
