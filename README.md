@@ -237,6 +237,11 @@ Sorgenti del modulo Clima, tutte scelte dall'utente:
   energia reale.
 - **Prezzi luce/gas** (opzionali): valore fisso oppure entity sensore;
   l'entity configurata ha precedenza sul valore.
+- **Zona della stufa a legna** (opzionale) e **soglia salita**:
+  senza sonda, stato e ore stufa sono stimati dalla salita di
+  temperatura di quella zona (default +0,5 °C in 30 minuti) mentre
+  caldaia e pompe sono ferme; con sorgenti attive o dati mancanti lo
+  stato è dichiarato incerto.
 - **Intervallo campionamento** in minuti.
 
 Richiesta reale di una zona: `hvac_action = heating`; se l'entità non

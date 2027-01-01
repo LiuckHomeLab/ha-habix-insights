@@ -1,7 +1,7 @@
 """Costanti Habix Insights (moduli Clima ed Energia/Prezzi)."""
 
 DOMAIN = "habix_insights"
-VERSION = "0.3.13"
+VERSION = "0.3.14"
 CARD_URL = "/habix_insights/habix-insights-climate-card.js"
 ENERGY_CARD_URL = "/habix_insights/habix-insights-energy-card.js"
 CARD_URLS = (CARD_URL, ENERGY_CARD_URL)
@@ -24,6 +24,9 @@ CONF_GAS_PRICE = "gas_price_eur_smc"
 CONF_ELECTRICITY_PRICE_ENTITY = "electricity_price_entity"
 CONF_GAS_PRICE_ENTITY = "gas_price_entity"
 CONF_SAMPLE_INTERVAL_MIN = "sample_interval_min"
+CONF_STOVE_ZONE = "stove_zone_entity"
+CONF_STOVE_RISE = "stove_rise_c_30min"
+DEFAULT_STOVE_RISE_C = 0.5
 
 DEFAULT_PUMP_POWER_W = 1200
 DEFAULT_SAMPLE_INTERVAL_MIN = 1

@@ -1,6 +1,6 @@
-/* Habix Insights - card Analisi Clima v0.3.13 */
+/* Habix Insights - card Analisi Clima v0.3.14 */
 (() => {
-const HABIX_INSIGHTS_VERSION = "0.3.13";
+const HABIX_INSIGHTS_VERSION = "0.3.14";
 
 class HabixInsightsClimateCard extends HTMLElement {
   constructor() {
@@ -177,6 +177,11 @@ class HabixInsightsClimateCard extends HTMLElement {
     const pumpKwh = s.pump_kwh_measured > 0
       ? `${s.pump_kwh_measured} kWh misurati`
       : (s.pump_kwh_estimated != null ? `≈ ${s.pump_kwh_estimated} kWh stimati` : "kWh non stimati");
+    const stove = data.stove || {};
+    const stoveTile = stove.configured ? `
+        <div class="tile"><div class="label">Stufa (stima)</div>
+          <div class="value">${this._esc(stove.label || "Incerto")}</div>
+          <div class="note">${this._fmtHours(s.stove_hours)} nel periodo · ${this._esc(stove.zone_name || "")}<br>${this._esc(stove.reason || "")}</div></div>` : "";
     const tiles = `
       <div class="grid">
         <div class="tile"><div class="label">Richiesta caldaia</div>
@@ -188,6 +193,7 @@ class HabixInsightsClimateCard extends HTMLElement {
         <div class="tile"><div class="label">Temperatura esterna</div>
           <div class="value">${s.outdoor_avg != null ? `${Number(s.outdoor_avg).toFixed(1).replace(".", ",")} °C` : "—"}</div>
           <div class="note">${s.outdoor_min != null ? `min ${Number(s.outdoor_min).toFixed(1).replace(".", ",")} · max ${Number(s.outdoor_max).toFixed(1).replace(".", ",")} °C` : "meteo non configurato"}</div></div>
+        ${stoveTile}
         <div class="tile"><div class="label">Sovrapposizione</div>
           <div class="value">${this._fmtHours((s.overlap_minutes || 0) / 60)}</div>
           <div class="note">pompa e caldaia insieme</div></div>
@@ -299,4 +305,5 @@ window.customCards.push({
   description: "Analisi utilizzo riscaldamento e pompe di calore con proposte e storico.",
   preview: false,
 });
+window.__habixInsightsClimateCard = HabixInsightsClimateCard;
 })();

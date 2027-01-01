@@ -29,6 +29,8 @@ def empty_bucket() -> dict[str, Any]:
         "minutes_observed": 0.0,
         "boiler_minutes": 0.0,
         "boiler_cycles": 0,
+        "stove_minutes": 0.0,
+        "stove_cycles": 0,
         "overlap_minutes": 0.0,
         "pump_energy_kwh": 0.0,
         "pump_power_weighted": 0.0,
@@ -71,6 +73,8 @@ def add_sample(
         # Campione base: registra solo chi è attivo, senza accumulare.
         if isinstance(snapshot.get("boiler_active"), bool):
             active_now["boiler"] = snapshot["boiler_active"]
+        if snapshot.get("stove_state") in ("acceso", "spento"):
+            active_now["stove"] = snapshot["stove_state"] == "acceso"
         for group in ("zones", "pumps"):
             for entity in snapshot.get(group) or []:
                 if isinstance(entity, dict) and entity.get("id") and \
@@ -87,6 +91,13 @@ def add_sample(
             if previous_active.get("boiler") is False:
                 bucket["boiler_cycles"] = bucket.get("boiler_cycles", 0) + 1
 
+    stove = snapshot.get("stove_state")
+    if stove in ("acceso", "spento"):
+        active_now["stove"] = stove == "acceso"
+        if stove == "acceso":
+            bucket["stove_minutes"] = bucket.get("stove_minutes", 0.0) + minutes
+            if previous_active.get("stove") is False:
+                bucket["stove_cycles"] = bucket.get("stove_cycles", 0) + 1
     outdoor = _num(snapshot.get("outdoor"))
     if outdoor is not None:
         bucket["outdoor_weighted"] = bucket.get("outdoor_weighted", 0.0) + outdoor * minutes
@@ -158,11 +169,12 @@ def merge_buckets(buckets: list[dict]) -> dict:
     for bucket in buckets:
         if not isinstance(bucket, dict):
             continue
-        for field in ("minutes_observed", "boiler_minutes", "overlap_minutes",
+        for field in ("minutes_observed", "boiler_minutes", "stove_minutes", "overlap_minutes",
                       "outdoor_weighted", "outdoor_minutes", "pump_energy_kwh",
                       "pump_power_weighted", "pump_power_minutes"):
             total[field] += bucket.get(field) or 0
         total["boiler_cycles"] += bucket.get("boiler_cycles") or 0
+        total["stove_cycles"] += bucket.get("stove_cycles") or 0
         for key, fn in (("outdoor_min", min), ("outdoor_max", max)):
             value = bucket.get(key)
             if value is not None:
@@ -210,6 +222,9 @@ def summarize(bucket: dict, *, pump_power_w: float = 0,
         "boiler_minutes": round(bucket.get("boiler_minutes") or 0, 1),
         "boiler_hours": round((bucket.get("boiler_minutes") or 0) / 60, 2),
         "boiler_cycles": int(bucket.get("boiler_cycles") or 0),
+        "stove_minutes": round(bucket.get("stove_minutes") or 0, 1),
+        "stove_hours": round((bucket.get("stove_minutes") or 0) / 60, 2),
+        "stove_cycles": int(bucket.get("stove_cycles") or 0),
         "overlap_minutes": round(bucket.get("overlap_minutes") or 0, 1),
         "outdoor_avg": round(bucket["outdoor_weighted"] / outdoor_minutes, 2) if outdoor_minutes else None,
         "outdoor_min": bucket.get("outdoor_min"),
@@ -290,6 +305,7 @@ def hourly_series(hourly: dict, day: date) -> list[dict]:
             "hour": hour,
             "label": f"{hour:02d}:00",
             "boiler_minutes": round(bucket.get("boiler_minutes") or 0, 1),
+            "stove_minutes": round(bucket.get("stove_minutes") or 0, 1),
             "pump_minutes": round(sum(
                 v.get("active_minutes") or 0
                 for v in (bucket.get("pumps") or {}).values()), 1),

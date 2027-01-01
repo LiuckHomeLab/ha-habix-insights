@@ -58,6 +58,8 @@ from .const import (
     CONF_QUOTA_IND_LUCE,
     CONF_QUOTA_LUCE,
     CONF_SAMPLE_INTERVAL_MIN,
+    CONF_STOVE_RISE,
+    CONF_STOVE_ZONE,
     CONF_SCADENZA_ALT_GAS,
     CONF_SCADENZA_ALT_LUCE,
     CONF_SCADENZA_GAS,
@@ -74,6 +76,7 @@ from .const import (
     DEFAULT_PROPOSTE_ATTIVE,
     DEFAULT_PUMP_POWER_W,
     DEFAULT_SAMPLE_INTERVAL_MIN,
+    DEFAULT_STOVE_RISE_C,
     DEFAULT_SOGLIA_PROPOSTE,
     DEFAULT_TIPO_PROPOSTE,
     DOMAIN,
@@ -94,6 +97,7 @@ from .energy_module import (
 from .manager import entry_config
 
 OPTIONAL_ENTITY_OPTIONS = (
+    CONF_STOVE_ZONE,
     CONF_BOILER_SENSOR,
     CONF_OUTDOOR_ENTITY,
     CONF_PUMP_POWER_SENSOR,
@@ -108,6 +112,7 @@ CLIMATE_KEYS = (
     CONF_PUMP_POWER_W, CONF_ELECTRICITY_PRICE,
     CONF_ELECTRICITY_PRICE_ENTITY, CONF_GAS_PRICE,
     CONF_GAS_PRICE_ENTITY, CONF_SAMPLE_INTERVAL_MIN,
+    CONF_STOVE_ZONE, CONF_STOVE_RISE,
 )
 
 
@@ -195,6 +200,11 @@ def _schema(current: dict) -> vol.Schema:
             default=_float_or(CONF_GAS_PRICE, 0),
         ): _number(0, 10, 0.001, "€/Smc"),
         opt(CONF_GAS_PRICE_ENTITY): _entity_selector("sensor"),
+        opt(CONF_STOVE_ZONE): _entity_selector("climate"),
+        vol.Required(
+            CONF_STOVE_RISE,
+            default=_float_or(CONF_STOVE_RISE, DEFAULT_STOVE_RISE_C),
+        ): _number(0.2, 2, 0.1, "°C/30 min"),
         vol.Required(
             CONF_SAMPLE_INTERVAL_MIN,
             default=_float_or(CONF_SAMPLE_INTERVAL_MIN,

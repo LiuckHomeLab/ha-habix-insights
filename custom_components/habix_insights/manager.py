@@ -46,6 +46,9 @@ from .const import (
     CONF_QUOTA_LUCE,
     CONF_HEAT_PUMPS,
     CONF_SAMPLE_INTERVAL_MIN,
+    CONF_STOVE_RISE,
+    CONF_STOVE_ZONE,
+    DEFAULT_STOVE_RISE_C,
     DAILY_RETENTION_DAYS,
     DEFAULT_PUMP_POWER_W,
     DEFAULT_SAMPLE_INTERVAL_MIN,
@@ -60,6 +63,7 @@ from .energy_compare import merge_config
 from .energy_module import energy_configured, imported_energy_keys
 from .modules import modules_payload
 from .proposals import climate_proposals
+from .stove import StoveTracker
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -100,6 +104,7 @@ def sources_status(config: dict) -> dict[str, Any]:
         "pump_energy_sensor": config.get("pump_energy_sensor") or None,
         "daily_consumption_entity": config.get(
             CONF_CONSUMO_GIORNALIERO_LUCE_ENTITY) or None,
+        "stove_zone_entity": config.get(CONF_STOVE_ZONE) or None,
         "daily_gas_consumption_entity": config.get(
             CONF_CONSUMO_GIORNALIERO_GAS_ENTITY) or None,
         "energy": {
@@ -127,6 +132,13 @@ class InsightsManager:
         # Coordinator modulo Energia/Prezzi, impostato da __init__.
         self.energy = None
         self._cold_tracker = ColdRadiatorTracker()
+        try:
+            rise = float(self.config.get(CONF_STOVE_RISE,
+                                         DEFAULT_STOVE_RISE_C))
+        except (TypeError, ValueError):
+            rise = DEFAULT_STOVE_RISE_C
+        self._stove_tracker = StoveTracker(rise_c=rise)
+        self._stove_payload = None
 
     @property
     def sample_interval_min(self) -> float:
@@ -218,6 +230,7 @@ class InsightsManager:
             self._last_energy_total = snapshot.get("pump_energy_total_kwh")
             # Startup: episodio ignoto, nessun avviso da riavvio.
             self._cold_tracker.observe(now, None, snapshot.get("zones"))
+            self._observe_stove(now, snapshot)
             return
         delta_min = (now - self._last_sample_at).total_seconds() / 60
         self._last_sample_at = now
@@ -229,6 +242,7 @@ class InsightsManager:
             return
         snapshot = climate_snapshot(self.hass, self.config)
         self._check_cold_radiators(now, snapshot)
+        snapshot["stove_state"] = self._observe_stove(now, snapshot)["state"]
         energy_total = snapshot.get("pump_energy_total_kwh")
         if energy_total is not None and self._last_energy_total is not None:
             delta_kwh = energy_total - self._last_energy_total
@@ -250,6 +264,29 @@ class InsightsManager:
         for listener in list(self._listeners):
             listener()
 
+
+    def _observe_stove(self, now, snapshot) -> dict:
+        zone_id = self.config.get(CONF_STOVE_ZONE)
+        if not zone_id:
+            self._stove_payload = {"configured": False}
+            return {"state": "incerto"}
+        zone = next((z for z in snapshot.get("zones") or []
+                     if z.get("id") == zone_id), None)
+        temp = zone.get("current") if zone else None
+        boiler = snapshot.get("boiler_active")
+        pumps = [p.get("active") for p in snapshot.get("pumps") or []]
+        if boiler is True or any(p is True for p in pumps):
+            heating = True
+        elif boiler is False and all(p is False for p in pumps):
+            heating = False
+        else:
+            heating = None
+        payload = self._stove_tracker.observe(now, temp, heating)
+        self._stove_payload = {
+            "configured": True, "zone_id": zone_id,
+            "zone_name": zone.get("name") if zone else zone_id,
+            "temperature": temp, **payload}
+        return payload
 
     def _check_cold_radiators(self, now, snapshot) -> None:
         alert = self._cold_tracker.observe(
@@ -542,6 +579,8 @@ class InsightsManager:
             "daily": series,
             "hourly_today": hourly_series(self._data.get("hourly") or {},
                                           today),
+            "stove": self._stove_payload or {"configured": bool(
+                self.config.get(CONF_STOVE_ZONE))},
             "proposals": climate_proposals(
                 summary, days_with_data=days_with_data, period_days=days),
             "sources": sources_status(self.config),
@@ -551,6 +590,8 @@ class InsightsManager:
                 "fiamma reale.",
                 "Consumo pompe stimato dalla potenza tipica finché non "
                 "è configurato un sensore energia reale.",
+                "Stufa: stato e ore sono una stima dalla salita di "
+                "temperatura con caldaia e pompe ferme, non una misura.",
             ],
             "prices": {
                 "electricity_eur_kwh": kwargs["electricity_price"],

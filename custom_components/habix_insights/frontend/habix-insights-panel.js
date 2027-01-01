@@ -1,7 +1,7 @@
 /* Habix Insights pannello bundle: card Clima+Energia incluse */
-/* Habix Insights - card Analisi Clima v0.3.13 */
+/* Habix Insights - card Analisi Clima v0.3.14 */
 (() => {
-const HABIX_INSIGHTS_VERSION = "0.3.13";
+const HABIX_INSIGHTS_VERSION = "0.3.14";
 
 class HabixInsightsClimateCard extends HTMLElement {
   constructor() {
@@ -178,6 +178,11 @@ class HabixInsightsClimateCard extends HTMLElement {
     const pumpKwh = s.pump_kwh_measured > 0
       ? `${s.pump_kwh_measured} kWh misurati`
       : (s.pump_kwh_estimated != null ? `≈ ${s.pump_kwh_estimated} kWh stimati` : "kWh non stimati");
+    const stove = data.stove || {};
+    const stoveTile = stove.configured ? `
+        <div class="tile"><div class="label">Stufa (stima)</div>
+          <div class="value">${this._esc(stove.label || "Incerto")}</div>
+          <div class="note">${this._fmtHours(s.stove_hours)} nel periodo · ${this._esc(stove.zone_name || "")}<br>${this._esc(stove.reason || "")}</div></div>` : "";
     const tiles = `
       <div class="grid">
         <div class="tile"><div class="label">Richiesta caldaia</div>
@@ -189,6 +194,7 @@ class HabixInsightsClimateCard extends HTMLElement {
         <div class="tile"><div class="label">Temperatura esterna</div>
           <div class="value">${s.outdoor_avg != null ? `${Number(s.outdoor_avg).toFixed(1).replace(".", ",")} °C` : "—"}</div>
           <div class="note">${s.outdoor_min != null ? `min ${Number(s.outdoor_min).toFixed(1).replace(".", ",")} · max ${Number(s.outdoor_max).toFixed(1).replace(".", ",")} °C` : "meteo non configurato"}</div></div>
+        ${stoveTile}
         <div class="tile"><div class="label">Sovrapposizione</div>
           <div class="value">${this._fmtHours((s.overlap_minutes || 0) / 60)}</div>
           <div class="note">pompa e caldaia insieme</div></div>
@@ -302,8 +308,7 @@ window.customCards.push({
 });
 window.__habixInsightsClimateCard = HabixInsightsClimateCard;
 })();
-
-/* Habix Insights - card Energia/Prezzi v0.3.13 */
+/* Habix Insights - card Energia/Prezzi v0.3.14 */
 // custom:habix-insights-energy-card (+ -luce-card / -gas-card) e alias
 // di compatibilità custom:indici-energia-card, -luce-card, -gas-card
 // (migrati da Indici Energia): ogni tag è registrato solo se non già
@@ -311,7 +316,7 @@ window.__habixInsightsClimateCard = HabixInsightsClimateCard;
 // registrazione doppia rompe la sessione frontend, in qualsiasi
 // ordine i due script vengano caricati.
 (() => {
-const VERSION = "0.3.13";
+const VERSION = "0.3.14";
 const MESI = ["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
 const MESI_L = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1235,10 +1240,9 @@ for (const card of [
 console.info(`Habix Insights Energia card ${VERSION}`);
 window.__habixInsightsEnergyCard = HabixInsightsEnergyCard;
 })();
-
-/* Habix Insights - pannello v0.3.13 (non modificabile, stile Habix) */
+/* Habix Insights - pannello v0.3.14 (non modificabile, stile Habix) */
 (() => {
-const PANEL_VERSION = "0.3.13";
+const PANEL_VERSION = "0.3.14";
 
 // Classi fresche per il pannello: un costruttore gia registrato in
 // sessione non puo essere registrato con un altro tag (Illegal
@@ -1255,8 +1259,8 @@ function freshCardClass(cls, init) {
   }
   return Fresh;
 }
-if (!customElements.get("habix-insights-climate-card-0-3-13")) {
-  customElements.define("habix-insights-climate-card-0-3-13",
+if (!customElements.get("habix-insights-climate-card-0-3-14")) {
+  customElements.define("habix-insights-climate-card-0-3-14",
     freshCardClass(window.__habixInsightsClimateCard, (el) => {
       el.attachShadow({ mode: "open" });
       el._range = "today"; el._start = ""; el._end = "";
@@ -1264,14 +1268,14 @@ if (!customElements.get("habix-insights-climate-card-0-3-13")) {
       el._zoneId = null; el._signature = "";
     }));
 }
-if (!customElements.get("habix-insights-energy-card-0-3-13")) {
-  customElements.define("habix-insights-energy-card-0-3-13",
+if (!customElements.get("habix-insights-energy-card-0-3-14")) {
+  customElements.define("habix-insights-energy-card-0-3-14",
     freshCardClass(window.__habixInsightsEnergyCard));
 }
 const MODULES = [
-  { id: "clima", label: "Clima", tag: "habix-insights-climate-card-0-3-13",
+  { id: "clima", label: "Clima", tag: "habix-insights-climate-card-0-3-14",
     url: "/habix_insights/habix-insights-climate-card.js" },
-  { id: "energia", label: "Energia e prezzi", tag: "habix-insights-energy-card-0-3-13",
+  { id: "energia", label: "Energia e prezzi", tag: "habix-insights-energy-card-0-3-14",
     url: "/habix_insights/habix-insights-energy-card.js" },
 ];
 
@@ -1366,8 +1370,8 @@ class HabixInsightsPanel extends HTMLElement {
 
 // Solo il tag corrente, come classe fresca: sottoclassare una classe
 // gia registrata in sessione e illegale e blocca tutto lo script.
-if (!customElements.get("habix-insights-panel-0-3-13")) {
-  customElements.define("habix-insights-panel-0-3-13",
+if (!customElements.get("habix-insights-panel-0-3-14")) {
+  customElements.define("habix-insights-panel-0-3-14",
     freshCardClass(HabixInsightsPanel, (el) => {
       el.attachShadow({ mode: "open" });
       el._hass = null; el._module = "clima"; el._card = null;
